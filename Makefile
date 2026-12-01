@@ -4,7 +4,8 @@ export
 .PHONY: server/run \
         server/compose-up server/compose-down server/compose-ps \
         server/compose-logs server/compose-psql \
-        server/migrate-create server/migrate-up server/migrate-down
+        server/migrate-create server/migrate-up server/migrate-down \
+		server/sqlc-gen
 
 # Run Server
 server/run:
@@ -39,6 +40,7 @@ server/migrate-up:
 server/migrate-down:
 	goose down
 
-debug-env:
-	@echo user=[$(POSTGRES_USER)] pass=[$(POSTGRES_PASSWORD)]
-	@echo dsn=[$(GOOSE_DBSTRING)]
+
+# sqlc
+server/sqlc-gen:
+	cd server && sqlc generate 
