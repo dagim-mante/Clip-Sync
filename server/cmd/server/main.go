@@ -1,24 +1,73 @@
 package main
 
 import (
-	"log"
+	"context"
+	"log/slog"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
-	"github.com/labstack/echo/v5"
-	"github.com/labstack/echo/v5/middleware"
+	"github.com/dagim-mante/Clip-Sync/server/internal/config"
+	"github.com/dagim-mante/Clip-Sync/server/internal/database"
+	"github.com/dagim-mante/Clip-Sync/server/internal/httpapi"
+	"github.com/joho/godotenv"
 )
 
 func main() {
-	e := echo.New()
+	if err := run(); err != nil {
+		slog.Error("server stopped", "err", err)
+		os.Exit(1)
+	}
+}
 
-	e.Use(middleware.RequestID())
-	e.Use(middleware.RequestLogger())
+func run() error {
+	_ = godotenv.Load("../.env") // load .env file
 
-	e.GET("/", func(c *echo.Context) error {
-		return c.String(http.StatusOK, "Hello")
+	// load env into config
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	// connect to DB
+	pool, err := database.Connect(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+
+	// setup router
+	e := httpapi.New(httpapi.Deps{
+		Pool: pool,
 	})
 
-	if err := e.Start(":3000"); err != nil {
-		log.Fatalf("server failed to start err = %v", err)
+	// configure server
+	srv := &http.Server{
+		Addr:              cfg.HTTPAddr,
+		Handler:           e,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
+
+	errCh := make(chan error, 1)
+	go func() {
+		slog.Info("server listening on", "addr", cfg.HTTPAddr)
+		errCh <- srv.ListenAndServe()
+	}()
+
+	select {
+	case err := <-errCh:
+		return err
+	case <-ctx.Done():
+	}
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	return srv.Shutdown(shutdownCtx)
 }
