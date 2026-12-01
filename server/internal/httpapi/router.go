@@ -13,7 +13,9 @@ import (
 // Deps to router passed by main
 type Deps struct {
 	Pool *pgxpool.Pool
-	// RequireAuth echo.MiddlewareFunc
+	Auth interface {
+		RegisterPublic(g *echo.Group)
+	}
 }
 
 func New(d Deps) *echo.Echo {
@@ -39,6 +41,8 @@ func New(d Deps) *echo.Echo {
 
 		return c.JSON(http.StatusOK, map[string]string{"status": "ok"})
 	})
+
+	d.Auth.RegisterPublic(e.Group("/v1/auth"))
 
 	return e
 }

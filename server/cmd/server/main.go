@@ -9,9 +9,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/dagim-mante/Clip-Sync/server/internal/auth"
 	"github.com/dagim-mante/Clip-Sync/server/internal/config"
 	"github.com/dagim-mante/Clip-Sync/server/internal/database"
 	"github.com/dagim-mante/Clip-Sync/server/internal/httpapi"
+	"github.com/dagim-mante/Clip-Sync/server/internal/store"
 	"github.com/joho/godotenv"
 )
 
@@ -40,9 +42,16 @@ func run() error {
 		return err
 	}
 
+	// create store
+	st := store.New(pool)
+
+	// auth service and handlers
+	auth_srv := auth.NewService(st)
+
 	// setup router
 	e := httpapi.New(httpapi.Deps{
 		Pool: pool,
+		Auth: auth.NewHandler(auth_srv),
 	})
 
 	// configure server

@@ -42,5 +42,5 @@ server/migrate-down:
 
 
 # sqlc
-server/sqlc-gen:
+server/sqlc:
 	cd server && sqlc generate 
