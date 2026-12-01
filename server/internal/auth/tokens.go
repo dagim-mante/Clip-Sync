@@ -1,0 +1,49 @@
+package auth
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
+)
+
+type Claims struct {
+	DeviceID string `json:"did"`
+	jwt.RegisteredClaims
+}
+
+const issuer = "clipsync"
+
+// short-lived JWT; Subject = user id, "did" = device id
+func (s *Service) IssueAccess(userId, deviceId uuid.UUID) (string, time.Time, error) {
+	now := time.Now()
+	expiresAt := now.Add(s.opts.AccessTTL)
+
+	claims := &Claims{
+		DeviceID: deviceId.String(),
+		RegisteredClaims: jwt.RegisteredClaims{
+			Issuer:    issuer,
+			Subject:   userId.String(),
+			IssuedAt:  jwt.NewNumericDate(now),
+			ExpiresAt: jwt.NewNumericDate(expiresAt),
+		},
+	}
+
+	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(s.opts.Secret)
+	return token, expiresAt, err
+}
+
+// wire format: "<uuid>.<base64url secret>"; only SHA-256(secret) is stored in the DB
+func newRefreshToken() (id uuid.UUID, wire string, hash []byte) {
+	id = uuid.New()
+	secret := make([]byte, 32)
+	if _, err := rand.Read(secret); err != nil { // crypto/rand
+		panic(err) // an unusable system RNG is unrecoverable
+	}
+	s := base64.RawURLEncoding.EncodeToString(secret)
+	sum := sha256.Sum256([]byte(s))
+	return id, id.String() + "." + s, sum[:]
+}

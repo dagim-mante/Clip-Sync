@@ -7,7 +7,57 @@ package db
 
 import (
 	"context"
+
+	"github.com/google/uuid"
 )
+
+const createDevice = `-- name: CreateDevice :one
+INSERT INTO devices(user_id, name, platform) VALUES($1, $2, $3) RETURNING id, user_id, name, platform, created_at, last_seen_at, revoked_at
+`
+
+type CreateDeviceParams struct {
+	UserID   uuid.UUID
+	Name     string
+	Platform string
+}
+
+func (q *Queries) CreateDevice(ctx context.Context, arg CreateDeviceParams) (Device, error) {
+	row := q.db.QueryRow(ctx, createDevice, arg.UserID, arg.Name, arg.Platform)
+	var i Device
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.Platform,
+		&i.CreatedAt,
+		&i.LastSeenAt,
+		&i.RevokedAt,
+	)
+	return i, err
+}
+
+const createUser = `-- name: CreateUser :one
+INSERT INTO users(email, name, password_hash) VALUES($1, $2, $3) RETURNING id, email, name, password_hash, created_at
+`
+
+type CreateUserParams struct {
+	Email        string
+	Name         string
+	PasswordHash string
+}
+
+func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, error) {
+	row := q.db.QueryRow(ctx, createUser, arg.Email, arg.Name, arg.PasswordHash)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Name,
+		&i.PasswordHash,
+		&i.CreatedAt,
+	)
+	return i, err
+}
 
 const getUserByEmail = `-- name: GetUserByEmail :one
 SELECT id, email, name, password_hash, created_at FROM users WHERE email = $1

@@ -46,11 +46,15 @@ func run() error {
 	st := store.New(pool)
 
 	// auth service and handlers
-	auth_srv := auth.NewService(st)
+	auth_srv := auth.NewService(st, auth.Options{
+		Secret:     []byte(cfg.JWTSecret),
+		AccessTTL:  cfg.AccessTTL,
+		RefreshTTL: cfg.RefreshTTL,
+	})
 
 	// setup router
 	e := httpapi.New(httpapi.Deps{
-		Pool: pool,
+		DB:   pool,
 		Auth: auth.NewHandler(auth_srv),
 	})
 
