@@ -1,22 +1,11 @@
 package httpapi
 
 import (
-	"context"
-	"net/http"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
 )
-
-// Deps to router passed by main
-type Deps struct {
-	Pool *pgxpool.Pool
-	Auth interface {
-		RegisterPublic(g *echo.Group)
-	}
-}
 
 func New(d Deps) *echo.Echo {
 	// create echo router
@@ -31,18 +20,17 @@ func New(d Deps) *echo.Echo {
 	// register routes
 
 	// public routes
-	e.GET("/health", func(c *echo.Context) error {
-		ctx, cancel := context.WithTimeout(c.Request().Context(), 3*time.Second)
-		defer cancel()
+	e.GET("/health", health(d.DB))
 
-		if err := d.Pool.Ping(ctx); err != nil {
-			return c.JSON(http.StatusServiceUnavailable, map[string]string{"status": "unavailable"})
-		}
+	// create /v1 group
+	v1 := e.Group("/v1")
 
-		return c.JSON(http.StatusOK, map[string]string{"status": "ok"})
-	})
-
-	d.Auth.RegisterPublic(e.Group("/v1/auth"))
+	// password hashing is expensive, so rate-limit the public auth routes per IP
+	limiter := middleware.RateLimiter(middleware.NewRateLimiterMemoryStoreWithConfig(
+		middleware.RateLimiterMemoryStoreConfig{
+			Rate: 0.5, Burst: 10, ExpiresIn: 5 * time.Minute,
+		}))
+	d.Auth.RegisterPublic(v1.Group("/auth", limiter))
 
 	return e
 }
