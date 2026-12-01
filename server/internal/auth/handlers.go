@@ -3,6 +3,7 @@ package auth
 import (
 	"net/http"
 
+	"github.com/dagim-mante/Clip-Sync/server/internal/httpx"
 	"github.com/dagim-mante/Clip-Sync/shared/protocol"
 	"github.com/labstack/echo/v5"
 )
@@ -16,11 +17,20 @@ func NewHandler(svc *Service) *Handler {
 }
 
 func (h *Handler) RegisterPublic(g *echo.Group) {
-	g.GET("/register", h.register)
+	g.POST("/register", h.register)
 }
 
 func (h *Handler) register(c *echo.Context) error {
-	resp, err := h.svc.Register(c.Request().Context(), protocol.RegisterReq{})
+	var req protocol.RegisterReq
+	if err := httpx.Bind(c, &req); err != nil {
+		return err
+	}
+
+	if err := c.Validate(req); err != nil {
+		return err
+	}
+
+	resp, err := h.svc.Register(c.Request().Context(), req)
 	if err != nil {
 		return err
 	}

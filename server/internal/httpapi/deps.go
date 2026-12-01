@@ -17,9 +17,9 @@ type Regstrar interface {
 }
 
 type Deps struct {
-	DB          Pinger
-	RequireAuth echo.MiddlewareFunc
-	Auth        interface {
+	DB Pinger
+	// RequireAuth echo.MiddlewareFunc
+	Auth interface {
 		RegisterPublic(g *echo.Group)
 	}
 }

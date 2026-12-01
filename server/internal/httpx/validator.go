@@ -2,6 +2,7 @@ package httpx
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 
@@ -37,9 +38,27 @@ func (cv *CustomValidator) Validate(i any) error {
 	if errors.As(err, &valerrs) {
 		fields := make(map[string]string, len(valerrs))
 		for _, fe := range valerrs {
-			fields[fe.Field()] = fe.Tag()
+			fields[fe.Field()] = fieldMessage(fe)
 		}
 		return apperr.Validation(fields)
 	}
 	return apperr.BadRequest("invalid_body", "invalid_request")
+}
+
+func fieldMessage(fe validator.FieldError) string {
+	switch fe.Tag() {
+	case "required":
+		return "is required"
+	case "email":
+		return "must be a valid email address"
+	case "min":
+		return fmt.Sprintf("must be at least %s characters", fe.Param())
+	case "max":
+		return fmt.Sprintf("must be at most %s characters", fe.Param())
+	case "oneof":
+		return "must be one of: " + fe.Param()
+	case "uuid":
+		return "must be a valid UUID"
+	}
+	return "is invalid"
 }

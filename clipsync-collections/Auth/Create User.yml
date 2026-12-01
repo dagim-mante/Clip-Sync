@@ -1,0 +1,26 @@
+info:
+  name: Create User
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: http://localhost:3000/v1/auth/register
+  body:
+    type: json
+    data: |-
+      {
+        "email": "dagimawimantefardo@gmail.com",
+        "name": "Dagimawi",
+        "password": "Password@12",
+        "deviceName": "Dagim's Legion",
+        "platform": "windows"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

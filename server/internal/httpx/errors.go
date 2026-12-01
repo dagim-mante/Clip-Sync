@@ -12,6 +12,9 @@ import (
 
 func ErrorHandler(log *slog.Logger) func(c *echo.Context, err error) {
 	return func(c *echo.Context, err error) {
+		if resp, uerr := echo.UnwrapResponse(c.Response()); uerr == nil && resp.Committed {
+			return
+		}
 		var ae *apperr.Error
 		var he *echo.HTTPError
 
@@ -39,6 +42,8 @@ func ErrorHandler(log *slog.Logger) func(c *echo.Context, err error) {
 
 func httpCode(status int) string {
 	switch status {
+	case http.StatusBadRequest:
+		return "bad_request"
 	case http.StatusNotFound:
 		return "not_found"
 	case http.StatusMethodNotAllowed:
@@ -47,7 +52,6 @@ func httpCode(status int) string {
 		return "payload_too_large"
 	case http.StatusTooManyRequests:
 		return "rate_limited"
-	default:
-		return "http_error"
 	}
+	return "http_error"
 }

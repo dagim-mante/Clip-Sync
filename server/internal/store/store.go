@@ -2,8 +2,10 @@ package store
 
 import (
 	"context"
+	"errors"
 
 	"github.com/dagim-mante/Clip-Sync/server/internal/db"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -16,7 +18,7 @@ func New(pool *pgxpool.Pool) *Store {
 	return &Store{Pool: pool}
 }
 
-func (s *Store) InTx(ctx context.Context, fn func(db *db.Queries) error) error {
+func (s *Store) InTx(ctx context.Context, fn func(q *db.Queries) error) error {
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -27,4 +29,9 @@ func (s *Store) InTx(ctx context.Context, fn func(db *db.Queries) error) error {
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+func IsUniqueViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505"
 }

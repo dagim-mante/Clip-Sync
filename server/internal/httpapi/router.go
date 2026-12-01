@@ -1,8 +1,10 @@
 package httpapi
 
 import (
+	"log/slog"
 	"time"
 
+	"github.com/dagim-mante/Clip-Sync/server/internal/httpx"
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
 )
@@ -13,9 +15,36 @@ func New(d Deps) *echo.Echo {
 
 	// add middlewares
 	e.Use(middleware.Recover())
-	e.Use(middleware.RequestLogger())
+	e.Use(middleware.RequestLoggerWithConfig(middleware.RequestLoggerConfig{
+		LogMethod:   true,
+		LogURI:      true,
+		LogStatus:   true,
+		LogLatency:  true,
+		HandleError: false, // the logger must not call the error handler itself
+		LogValuesFunc: func(c *echo.Context, v middleware.RequestLoggerValues) error {
+			attrs := []any{
+				"method", v.Method,
+				"uri", v.URI,
+				"status", v.Status,
+				"latency", v.Latency,
+			}
+			if v.Error != nil {
+				slog.Warn("request", append(attrs, "err", v.Error)...)
+			} else {
+				slog.Info("request", attrs...)
+			}
+			return nil
+		},
+	}))
 	e.Use(middleware.RequestID())
 	e.Use(middleware.BodyLimit(1 << 20))
+
+	// add custom validator
+	cv := httpx.NewCustomValidator()
+	e.Validator = cv
+
+	// add custom error handler
+	e.HTTPErrorHandler = httpx.ErrorHandler(slog.Default())
 
 	// register routes
 
