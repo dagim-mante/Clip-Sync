@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -9,6 +10,8 @@ import (
 	"github.com/dagim-mante/Clip-Sync/server/internal/db"
 	"github.com/dagim-mante/Clip-Sync/server/internal/store"
 	"github.com/dagim-mante/Clip-Sync/shared/protocol"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 type Options struct {
@@ -67,8 +70,8 @@ func (s *Service) Register(ctx context.Context, req protocol.RegisterReq) (*prot
 
 		dev, err := q.CreateDevice(ctx, db.CreateDeviceParams{
 			UserID:   user.ID,
-			Name:     req.DeviceName,
-			Platform: req.Platfrom,
+			Name:     deviceName(req.DeviceName),
+			Platform: platform(req.Platform),
 		})
 
 		if err != nil {
@@ -80,6 +83,63 @@ func (s *Service) Register(ctx context.Context, req protocol.RegisterReq) (*prot
 	})
 
 	return resp, err
+}
+
+func (s *Service) Login(ctx context.Context, req protocol.LoginReq) (*protocol.AuthResp, error) {
+	user, err := s.store.GetUserByEmail(ctx, normalizeEmail(req.Email))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			CheckPassword(req.Password, s.dummyHash)
+			return nil, apperr.ErrInvalidCredentials
+		}
+		return nil, err
+	}
+	if !CheckPassword(req.Password, user.PasswordHash) {
+		return nil, apperr.ErrInvalidCredentials
+	}
+
+	var resp *protocol.AuthResp
+	err = s.store.InTx(ctx, func(q *db.Queries) error {
+		dev, err := s.resolveDevice(ctx, q, user.ID, req)
+		if err != nil {
+			return err
+		}
+
+		resp, err = s.issueSession(ctx, q, user, dev)
+		return err
+	})
+
+	return resp, err
+}
+
+// gets the users device or creates a new device
+func (s *Service) resolveDevice(ctx context.Context, q *db.Queries, userID uuid.UUID, req protocol.LoginReq) (db.Device, error) {
+	// empty or malformed device id from client skip to client
+	if id, err := uuid.Parse(req.DeviceID); err == nil {
+		dev, err := q.GetActiveDevice(ctx, db.GetActiveDeviceParams{
+			ID:     id,
+			UserID: userID,
+		})
+		switch {
+		case err == nil:
+			// if device exists, touch(activate it(update its last_seen_at)) and send it back
+			if err := q.TouchDevice(ctx, dev.ID); err != nil {
+				return db.Device{}, err
+			}
+			return dev, nil
+		case !errors.Is(err, pgx.ErrNoRows):
+			// if unknown error send back error and no device
+			return db.Device{}, err // a real database error
+			// no rows: unknown, revoked, or someone else's -> fall through to create
+		}
+	}
+
+	// create new device with new id if no device id is sent
+	return q.CreateDevice(ctx, db.CreateDeviceParams{
+		UserID:   userID,
+		Name:     deviceName(req.DeviceName),
+		Platform: platform(req.Platform),
+	})
 }
 
 // issueSession mints an access token + a new refresh token for (user, device),

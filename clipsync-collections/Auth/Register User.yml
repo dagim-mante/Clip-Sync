@@ -1,5 +1,5 @@
 info:
-  name: Create User
+  name: Register User
   type: http
   seq: 1
 

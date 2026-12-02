@@ -16,14 +16,21 @@ func ErrorHandler(log *slog.Logger) func(c *echo.Context, err error) {
 			return
 		}
 		var ae *apperr.Error
-		var he *echo.HTTPError
+
+		// internal http error implmentation for echo
+		var sc interface{ StatusCode() int }
 
 		switch {
 		case errors.As(err, &ae):
 			// expected error types
-		case errors.As(err, &he):
+		case errors.As(err, &sc):
 			// http error types from echo
-			ae = &apperr.Error{Status: he.Code, Code: httpCode(he.Code), Message: http.StatusText(he.Code)}
+			status := sc.StatusCode()
+			ae = &apperr.Error{
+				Status:  status,
+				Code:    httpCode(status),
+				Message: http.StatusText(status),
+			}
 		default:
 			ae = apperr.ErrInternal
 		}

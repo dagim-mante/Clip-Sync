@@ -18,6 +18,7 @@ func NewHandler(svc *Service) *Handler {
 
 func (h *Handler) RegisterPublic(g *echo.Group) {
 	g.POST("/register", h.register)
+	g.POST("/login", h.login)
 }
 
 func (h *Handler) register(c *echo.Context) error {
@@ -36,4 +37,22 @@ func (h *Handler) register(c *echo.Context) error {
 	}
 
 	return c.JSON(http.StatusCreated, resp)
+}
+
+func (h *Handler) login(c *echo.Context) error {
+	var req protocol.LoginReq
+	if err := httpx.Bind(c, &req); err != nil {
+		return err
+	}
+
+	if err := c.Validate(req); err != nil {
+		return err
+	}
+
+	resp, err := h.svc.Login(c.Request().Context(), req)
+	if err != nil {
+		return err
+	}
+
+	return c.JSON(http.StatusOK, resp)
 }

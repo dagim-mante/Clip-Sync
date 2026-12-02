@@ -15,7 +15,7 @@ type Store struct {
 }
 
 func New(pool *pgxpool.Pool) *Store {
-	return &Store{Pool: pool}
+	return &Store{Pool: pool, Queries: db.New(pool)}
 }
 
 func (s *Store) InTx(ctx context.Context, fn func(q *db.Queries) error) error {
