@@ -12,6 +12,7 @@ import (
 	"github.com/dagim-mante/Clip-Sync/server/internal/auth"
 	"github.com/dagim-mante/Clip-Sync/server/internal/config"
 	"github.com/dagim-mante/Clip-Sync/server/internal/database"
+	"github.com/dagim-mante/Clip-Sync/server/internal/devices"
 	"github.com/dagim-mante/Clip-Sync/server/internal/httpapi"
 	"github.com/dagim-mante/Clip-Sync/server/internal/store"
 	"github.com/joho/godotenv"
@@ -57,6 +58,7 @@ func run() error {
 		DB:          pool,
 		Auth:        auth.NewHandler(auth_srv),
 		RequireAuth: auth_srv.Middleware(),
+		Devices:     devices.NewHandler(devices.NewService(st)),
 	})
 
 	// configure server

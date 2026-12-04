@@ -23,4 +23,5 @@ type Deps struct {
 		RegisterPublic(g *echo.Group)
 		RegisterProtected(g *echo.Group)
 	}
+	Devices Regstrar
 }

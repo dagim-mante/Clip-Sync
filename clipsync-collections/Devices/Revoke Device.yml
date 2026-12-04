@@ -1,0 +1,22 @@
+info:
+  name: Revoke Device
+  type: http
+  seq: 1
+
+http:
+  method: DELETE
+  url: http://localhost:3000/v1/devices/:id
+  params:
+    - name: id
+      value: a041afb5-5598-4769-8a70-d23460711ebd
+      type: path
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkaWQiOiJlN2U3YWZjMy1hOTlkLTRiNmQtYjA4OC1hNzZkYmQwZWJjOWQiLCJpc3MiOiJjbGlwc3luYyIsInN1YiI6ImFlNjZiMTZlLTg5MDgtNDAzNC1hZDVlLTVjOWFhN2VlNmE5YyIsImV4cCI6MTc5NjQxNjcwNiwiaWF0IjoxNzk2NDE1ODA2fQ.gx9rdNs-fehBHdv-Xb8JfuEA4O9WXzv1M07IevJ8aVM
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

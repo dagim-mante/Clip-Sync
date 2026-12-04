@@ -60,6 +60,55 @@ func (q *Queries) GetActiveDevice(ctx context.Context, arg GetActiveDeviceParams
 	return i, err
 }
 
+const listActiveDevices = `-- name: ListActiveDevices :many
+SELECT id, user_id, name, platform, created_at, last_seen_at, revoked_at FROM devices WHERE user_id = $1 AND revoked_at IS NULL ORDER BY created_at
+`
+
+func (q *Queries) ListActiveDevices(ctx context.Context, userID uuid.UUID) ([]Device, error) {
+	rows, err := q.db.Query(ctx, listActiveDevices, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Device
+	for rows.Next() {
+		var i Device
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Name,
+			&i.Platform,
+			&i.CreatedAt,
+			&i.LastSeenAt,
+			&i.RevokedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const revokeDevice = `-- name: RevokeDevice :execrows
+UPDATE devices SET revoked_at = now() WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL
+`
+
+type RevokeDeviceParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) RevokeDevice(ctx context.Context, arg RevokeDeviceParams) (int64, error) {
+	result, err := q.db.Exec(ctx, revokeDevice, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const touchDevice = `-- name: TouchDevice :exec
 UPDATE devices SET last_seen_at = now() WHERE id = $1
 `
