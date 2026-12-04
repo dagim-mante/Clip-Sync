@@ -62,5 +62,6 @@ func New(d Deps) *echo.Echo {
 	d.Auth.RegisterPublic(v1.Group("/auth", limiter))
 	d.Auth.RegisterProtected(v1.Group("", d.RequireAuth))
 	d.Devices.Register(v1.Group("/devices", d.RequireAuth))
+	d.Clips.Register(v1.Group("/clips", d.RequireAuth))
 	return e
 }

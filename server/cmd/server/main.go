@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/dagim-mante/Clip-Sync/server/internal/auth"
+	"github.com/dagim-mante/Clip-Sync/server/internal/clips"
 	"github.com/dagim-mante/Clip-Sync/server/internal/config"
 	"github.com/dagim-mante/Clip-Sync/server/internal/database"
 	"github.com/dagim-mante/Clip-Sync/server/internal/devices"
@@ -59,6 +60,7 @@ func run() error {
 		Auth:        auth.NewHandler(auth_srv),
 		RequireAuth: auth_srv.Middleware(),
 		Devices:     devices.NewHandler(devices.NewService(st)),
+		Clips:       clips.NewHandler(clips.NewService(st)),
 	})
 
 	// configure server

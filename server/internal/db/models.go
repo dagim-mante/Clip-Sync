@@ -10,6 +10,18 @@ import (
 	"github.com/google/uuid"
 )
 
+type Clip struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	DeviceID  uuid.UUID
+	Kind      string
+	Content   string
+	Hash      string
+	Seq       int64
+	CreatedAt time.Time
+	DeletedAt *time.Time
+}
+
 type Device struct {
 	ID         uuid.UUID
 	UserID     uuid.UUID

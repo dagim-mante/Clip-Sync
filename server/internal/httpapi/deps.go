@@ -24,4 +24,5 @@ type Deps struct {
 		RegisterProtected(g *echo.Group)
 	}
 	Devices Regstrar
+	Clips   Regstrar
 }

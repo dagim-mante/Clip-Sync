@@ -1,0 +1,25 @@
+info:
+  name: Create Clip
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: http://localhost:3000/v1/clips/
+  body:
+    type: json
+    data: |-
+      {
+        "content": "dagimawi",
+        "kind": "text"
+      }
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkaWQiOiI3OGZmOTE1ZC02MjRlLTQ4ZjgtYWVlNi1jMmI1ZmUyZjllOGYiLCJpc3MiOiJjbGlwc3luYyIsInN1YiI6ImFlNjZiMTZlLTg5MDgtNDAzNC1hZDVlLTVjOWFhN2VlNmE5YyIsImV4cCI6MTc5NjQyNDk4MCwiaWF0IjoxNzk2NDI0MDgwfQ.6zM5Fhn9Vl8-hF47-GvsMh-ElPfuAXCVimYZpOCgvNc
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

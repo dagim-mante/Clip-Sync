@@ -1,0 +1,26 @@
+info:
+  name: Sync Clip
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: http://localhost:3000/v1/clips/sync?after=16
+  params:
+    - name: after
+      value: "16"
+      type: query
+    - name: limit
+      value: "1"
+      type: query
+      disabled: true
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkaWQiOiJjMjk2ODgxYy1kZjMxLTRiMGYtOTY0MC0yMmVmNWRmNTU3MGUiLCJpc3MiOiJjbGlwc3luYyIsInN1YiI6ImFlNjZiMTZlLTg5MDgtNDAzNC1hZDVlLTVjOWFhN2VlNmE5YyIsImV4cCI6MTc5NjQyNzUwMCwiaWF0IjoxNzk2NDI2NjAwfQ.V-Jy_-qLeY7cq5fG-2yCxjcdYEKa7JlhEq6JJENoPf4
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
