@@ -60,6 +60,6 @@ func New(d Deps) *echo.Echo {
 			Rate: 0.5, Burst: 10, ExpiresIn: 5 * time.Minute,
 		}))
 	d.Auth.RegisterPublic(v1.Group("/auth", limiter))
-
+	d.Auth.RegisterProtected(v1.Group("", d.RequireAuth))
 	return e
 }

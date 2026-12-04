@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/dagim-mante/Clip-Sync/server/internal/apperr"
+	"github.com/dagim-mante/Clip-Sync/server/internal/authctx"
 	"github.com/dagim-mante/Clip-Sync/server/internal/db"
 	"github.com/dagim-mante/Clip-Sync/server/internal/store"
 	"github.com/dagim-mante/Clip-Sync/shared/protocol"
@@ -243,6 +244,21 @@ func (s *Service) Logout(ctx context.Context, wire string) error {
 	}
 
 	return s.store.RevokeDeviceRefreshToken(ctx, rt.DeviceID)
+}
+
+func (s *Service) Me(ctx context.Context, p authctx.Principal) (*protocol.MeResp, error) {
+	user, err := s.store.GetUserByID(ctx, p.UserID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, apperr.ErrUnauthorized // user deleted
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return &protocol.MeResp{
+		User:     protocol.User{ID: user.ID.String(), Email: user.Email, Name: user.Name},
+		DeviceID: p.DeviceID.String(),
+	}, nil
 }
 
 // issueSession mints an access token + a new refresh token for (user, device),

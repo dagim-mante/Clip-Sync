@@ -39,3 +39,8 @@ type RefreshReq struct {
 type LogOutReq struct {
 	RefreshToken string `json:"refresh_token" validate:"required,max=200"`
 }
+
+type MeResp struct {
+	User     User   `json:"user"`
+	DeviceID string `json:"deviceId"`
+}

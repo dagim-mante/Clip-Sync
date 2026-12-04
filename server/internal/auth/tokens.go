@@ -5,9 +5,12 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
+	"errors"
 	"strings"
 	"time"
 
+	"github.com/dagim-mante/Clip-Sync/server/internal/apperr"
+	"github.com/dagim-mante/Clip-Sync/server/internal/authctx"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 )
@@ -36,6 +39,28 @@ func (s *Service) IssueAccess(userId, deviceId uuid.UUID) (string, time.Time, er
 
 	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(s.opts.Secret)
 	return token, expiresAt, err
+}
+
+func (s *Service) ParseAccess(raw string) (authctx.Principal, error) {
+	claims := &Claims{}
+	_, err := jwt.ParseWithClaims(raw, claims,
+		func(*jwt.Token) (any, error) { return s.opts.Secret, nil },
+		jwt.WithValidMethods([]string{"HS256"}), // pin the algorithm
+		jwt.WithIssuer(issuer),
+		jwt.WithExpirationRequired(),
+	)
+	if err != nil {
+		if errors.Is(err, jwt.ErrTokenExpired) {
+			return authctx.Principal{}, apperr.ErrTokenExpired
+		}
+		return authctx.Principal{}, apperr.ErrInvalidToken
+	}
+	uid, e1 := uuid.Parse(claims.Subject)
+	did, e2 := uuid.Parse(claims.DeviceID)
+	if e1 != nil || e2 != nil {
+		return authctx.Principal{}, apperr.ErrInvalidToken
+	}
+	return authctx.Principal{UserID: uid, DeviceID: did}, nil
 }
 
 // wire format: "<uuid>.<base64url secret>"; only SHA-256(secret) is stored in the DB

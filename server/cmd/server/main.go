@@ -54,8 +54,9 @@ func run() error {
 
 	// setup router
 	e := httpapi.New(httpapi.Deps{
-		DB:   pool,
-		Auth: auth.NewHandler(auth_srv),
+		DB:          pool,
+		Auth:        auth.NewHandler(auth_srv),
+		RequireAuth: auth_srv.Middleware(),
 	})
 
 	// configure server

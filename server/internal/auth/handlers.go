@@ -3,6 +3,7 @@ package auth
 import (
 	"net/http"
 
+	"github.com/dagim-mante/Clip-Sync/server/internal/authctx"
 	"github.com/dagim-mante/Clip-Sync/server/internal/httpx"
 	"github.com/dagim-mante/Clip-Sync/shared/protocol"
 	"github.com/labstack/echo/v5"
@@ -21,6 +22,10 @@ func (h *Handler) RegisterPublic(g *echo.Group) {
 	g.POST("/login", h.login)
 	g.POST("/refresh", h.refresh)
 	g.POST("/logout", h.logout)
+}
+
+func (h *Handler) RegisterProtected(g *echo.Group) {
+	g.GET("/me", h.me)
 }
 
 func (h *Handler) register(c *echo.Context) error {
@@ -92,4 +97,18 @@ func (h *Handler) logout(c *echo.Context) error {
 	}
 
 	return c.NoContent(http.StatusNoContent)
+}
+
+func (h *Handler) me(c *echo.Context) error {
+	p, err := authctx.Get(c, "principal")
+	if err != nil {
+		return err
+	}
+
+	resp, err := h.svc.Me(c.Request().Context(), p)
+	if err != nil {
+		return err
+	}
+
+	return c.JSON(http.StatusOK, resp)
 }

@@ -2,12 +2,13 @@ package authctx
 
 import (
 	"github.com/dagim-mante/Clip-Sync/server/internal/apperr"
+	"github.com/google/uuid"
 	"github.com/labstack/echo/v5"
 )
 
 type Principal struct {
-	UserID     string
-	DeviceName string
+	UserID   uuid.UUID
+	DeviceID uuid.UUID
 }
 
 const key = "principal"

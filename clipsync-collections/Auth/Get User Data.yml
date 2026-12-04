@@ -1,0 +1,18 @@
+info:
+  name: Get User Data
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: http://localhost:3000/v1/me
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkaWQiOiJhY2UxMDJlMi02ZDJlLTRkOWMtODhhMS1hNjIyOGI4ZTg2MmUiLCJpc3MiOiJjbGlwc3luYyIsInN1YiI6ImFlNjZiMTZlLTg5MDgtNDAzNC1hZDVlLTVjOWFhN2VlNmE5YyIsImV4cCI6MTc5NjM2NjA4NiwiaWF0IjoxNzk2MzY1MTg2fQ.tyB5Irt2qGWD5uKQeNw2CV7_gTv-e7k_KgBi0XNpk-Q
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
