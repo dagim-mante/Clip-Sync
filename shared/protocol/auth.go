@@ -31,3 +31,11 @@ type LoginReq struct {
 	Platform   string `json:"platform"   validate:"omitempty,oneof=windows macos linux"`
 	DeviceID   string `json:"deviceId"   validate:"omitempty,uuid"`
 }
+
+type RefreshReq struct {
+	RefreshToken string `json:"refresh_token" validate:"required,max=200"`
+}
+
+type LogOutReq struct {
+	RefreshToken string `json:"refresh_token" validate:"required,max=200"`
+}

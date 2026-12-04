@@ -34,3 +34,40 @@ func (q *Queries) CreateRefreshToken(ctx context.Context, arg CreateRefreshToken
 	)
 	return err
 }
+
+const getRefreshToken = `-- name: GetRefreshToken :one
+SELECT id, user_id, device_id, token_hash, created_at, expires_at, revoked_at FROM refresh_tokens WHERE id = $1
+`
+
+func (q *Queries) GetRefreshToken(ctx context.Context, id uuid.UUID) (RefreshToken, error) {
+	row := q.db.QueryRow(ctx, getRefreshToken, id)
+	var i RefreshToken
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.DeviceID,
+		&i.TokenHash,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.RevokedAt,
+	)
+	return i, err
+}
+
+const revokeDeviceRefreshToken = `-- name: RevokeDeviceRefreshToken :exec
+UPDATE refresh_tokens SET revoked_at = now() WHERE device_id = $1
+`
+
+func (q *Queries) RevokeDeviceRefreshToken(ctx context.Context, deviceID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, revokeDeviceRefreshToken, deviceID)
+	return err
+}
+
+const revokeRefreshToken = `-- name: RevokeRefreshToken :exec
+UPDATE refresh_tokens SET revoked_at = now() WHERE id = $1
+`
+
+func (q *Queries) RevokeRefreshToken(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, revokeRefreshToken, id)
+	return err
+}

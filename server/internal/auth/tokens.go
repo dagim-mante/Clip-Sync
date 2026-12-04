@@ -3,7 +3,9 @@ package auth
 import (
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
+	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -46,4 +48,18 @@ func newRefreshToken() (id uuid.UUID, wire string, hash []byte) {
 	s := base64.RawURLEncoding.EncodeToString(secret)
 	sum := sha256.Sum256([]byte(s))
 	return id, id.String() + "." + s, sum[:]
+}
+
+func parseRefreshToken(wire string) (uuid.UUID, string, bool) {
+	idx, secret, ok := strings.Cut(wire, ".")
+	if !ok || secret == "" {
+		return uuid.Nil, "", false
+	}
+	id, err := uuid.Parse(idx)
+	return id, secret, err == nil
+}
+
+func secretMatches(stored []byte, secret string) bool {
+	sum := sha256.Sum256([]byte(secret))
+	return subtle.ConstantTimeCompare(stored, sum[:]) == 1
 }

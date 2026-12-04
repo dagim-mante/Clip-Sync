@@ -1,0 +1,22 @@
+info:
+  name: Refresh Token
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: http://localhost:3000/v1/auth/refresh
+  body:
+    type: json
+    data: |-
+      {
+        "refresh_token": "fa37618c-aae0-442d-9ebb-8390e8c90a3c.s5jvSLfcJ7xHUbkWxL_GUFirIHYBpR_J_pGFLVGXh5w"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -142,6 +142,87 @@ func (s *Service) resolveDevice(ctx context.Context, q *db.Queries, userID uuid.
 	})
 }
 
+// Refresh tokens for requests having a valid refresh token
+func (s *Service) Refresh(ctx context.Context, wire string) (*protocol.AuthResp, error) {
+	id, secret, ok := parseRefreshToken(wire)
+	if !ok {
+		return nil, apperr.ErrInvalidToken
+	}
+
+	var (
+		resp   *protocol.AuthResp
+		reused = false
+	)
+
+	err := s.store.InTx(ctx, func(q *db.Queries) error {
+		rt, err := q.GetRefreshToken(ctx, id)
+		// refresh token not found in db
+		if errors.Is(err, pgx.ErrNoRows) {
+			return apperr.ErrInvalidToken
+		}
+		if err != nil {
+			return err
+		}
+
+		// refresh token secret doesn't match
+		if !secretMatches(rt.TokenHash, secret) {
+			return apperr.ErrInvalidToken
+		}
+
+		// revoked token came back assume theft and kill device session
+		// return nil so that transaction commits
+		if rt.RevokedAt != nil {
+			reused = true
+			return q.RevokeDeviceRefreshToken(ctx, rt.DeviceID)
+		}
+
+		// expired token
+		if time.Now().After(rt.ExpiresAt) {
+			return apperr.ErrInvalidToken
+		}
+
+		// get active device
+		dev, err := q.GetActiveDevice(ctx, db.GetActiveDeviceParams{
+			ID:     rt.DeviceID,
+			UserID: rt.UserID,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return apperr.ErrInvalidToken
+		}
+
+		if err != nil {
+			return err
+		}
+
+		// get current user
+		user, err := q.GetUserByID(ctx, rt.UserID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return apperr.ErrInvalidToken
+		}
+
+		if err != nil {
+			return err
+		}
+
+		err = q.TouchDevice(ctx, dev.ID)
+		if err != nil {
+			return err
+		}
+
+		resp, err = s.issueSession(ctx, q, user, dev)
+		return err
+	})
+
+	if err != nil {
+		return nil, err
+	}
+	if reused {
+		return nil, apperr.ErrInvalidToken
+	}
+
+	return resp, nil
+}
+
 // issueSession mints an access token + a new refresh token for (user, device),
 // stores the refresh token's hash, and returns the response the client receives.
 func (s *Service) issueSession(ctx context.Context, q *db.Queries, user db.User, device db.Device) (*protocol.AuthResp, error) {
