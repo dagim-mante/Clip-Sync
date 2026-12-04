@@ -1,0 +1,18 @@
+info:
+  name: Clip History
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: http://localhost:3000/v1/clips/
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkaWQiOiJlYTliOTE2MC03ZDA0LTQ1ZTgtYmVlZS1jZDBjZmNmMjc2MGEiLCJpc3MiOiJjbGlwc3luYyIsInN1YiI6ImFlNjZiMTZlLTg5MDgtNDAzNC1hZDVlLTVjOWFhN2VlNmE5YyIsImV4cCI6MTc5NjQyODczOSwiaWF0IjoxNzk2NDI3ODM5fQ.5D_0Wi24NXvkZuaMlTkq4DpDVa2zU6JDekfJC4dBEbQ
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

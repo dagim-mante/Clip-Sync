@@ -18,6 +18,7 @@ const (
 	MaxContentBytes  = 100 * 1024 // 100 KB
 	DefaultSyncLimit = 100
 	MaxSyncLimit     = 500
+	HistoryLimit     = 100
 )
 
 type Service struct {
@@ -85,6 +86,27 @@ func (s *Service) Sync(ctx context.Context, p authctx.Principal, after int64, li
 		Clips:   toClips(clips),
 		Cursor:  cursor,
 		HasMore: hasMore,
+	}, nil
+}
+
+func (s *Service) History(ctx context.Context, p authctx.Principal) (*protocol.HistoryResp, error) {
+	// read the cursor BEFORE the list: a clip arriving in between shows up twice
+	cursor, err := s.store.GetMaxClipSeq(ctx, p.UserID)
+	if err != nil {
+		return nil, err
+	}
+
+	clips, err := s.store.ListLatestClips(ctx, db.ListLatestClipsParams{
+		UserID: p.UserID,
+		Limit:  HistoryLimit,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return &protocol.HistoryResp{
+		Clips:  toClips(clips),
+		Cursor: cursor,
 	}, nil
 }
 

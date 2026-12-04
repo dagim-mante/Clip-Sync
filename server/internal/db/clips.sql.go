@@ -11,6 +11,17 @@ import (
 	"github.com/google/uuid"
 )
 
+const getMaxClipSeq = `-- name: GetMaxClipSeq :one
+SELECT COALESCE(MAX(seq), 0)::bigint FROM clips WHERE user_id = $1
+`
+
+func (q *Queries) GetMaxClipSeq(ctx context.Context, userID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, getMaxClipSeq, userID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const listClipsAfter = `-- name: ListClipsAfter :many
 SELECT id, user_id, device_id, kind, content, hash, seq, created_at, deleted_at FROM clips 
 WHERE user_id = $1 AND seq > $2
@@ -52,6 +63,64 @@ func (q *Queries) ListClipsAfter(ctx context.Context, arg ListClipsAfterParams) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const listLatestClips = `-- name: ListLatestClips :many
+SELECT id, user_id, device_id, kind, content, hash, seq, created_at, deleted_at FROM clips
+WHERE user_id = $1 AND deleted_at IS NULL
+ORDER BY seq DESC
+LIMIT $2
+`
+
+type ListLatestClipsParams struct {
+	UserID uuid.UUID
+	Limit  int32
+}
+
+func (q *Queries) ListLatestClips(ctx context.Context, arg ListLatestClipsParams) ([]Clip, error) {
+	rows, err := q.db.Query(ctx, listLatestClips, arg.UserID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Clip
+	for rows.Next() {
+		var i Clip
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.DeviceID,
+			&i.Kind,
+			&i.Content,
+			&i.Hash,
+			&i.Seq,
+			&i.CreatedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const softDeleteClip = `-- name: SoftDeleteClip :exec
+UPDATE clips 
+SET deleted_at = now(), content = '', seq = nextval('clips_seq') 
+WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
+`
+
+type SoftDeleteClipParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) SoftDeleteClip(ctx context.Context, arg SoftDeleteClipParams) error {
+	_, err := q.db.Exec(ctx, softDeleteClip, arg.ID, arg.UserID)
+	return err
 }
 
 const upsertClip = `-- name: UpsertClip :one

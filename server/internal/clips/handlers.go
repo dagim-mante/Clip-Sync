@@ -20,8 +20,23 @@ func NewHandler(svc *Service) *Handlers {
 }
 
 func (h *Handlers) Register(g *echo.Group) {
+	g.GET("/", h.history)
 	g.POST("/", h.createClip)
 	g.GET("/sync", h.sync)
+}
+
+func (h *Handlers) history(c *echo.Context) error {
+	p, err := authctx.Get(c, "principal")
+	if err != nil {
+		return err
+	}
+
+	resp, err := h.svc.History(c.Request().Context(), p)
+	if err != nil {
+		return err
+	}
+
+	return c.JSON(http.StatusOK, resp)
 }
 
 func (h *Handlers) createClip(c *echo.Context) error {
