@@ -117,3 +117,34 @@ func (q *Queries) TouchDevice(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, touchDevice, id)
 	return err
 }
+
+const updateDeviceDetails = `-- name: UpdateDeviceDetails :one
+UPDATE devices SET name = $1, platform = $2 WHERE id = $3 AND user_id = $4 AND revoked_at IS NULL RETURNING id, user_id, name, platform, created_at, last_seen_at, revoked_at
+`
+
+type UpdateDeviceDetailsParams struct {
+	Name     string
+	Platform string
+	ID       uuid.UUID
+	UserID   uuid.UUID
+}
+
+func (q *Queries) UpdateDeviceDetails(ctx context.Context, arg UpdateDeviceDetailsParams) (Device, error) {
+	row := q.db.QueryRow(ctx, updateDeviceDetails,
+		arg.Name,
+		arg.Platform,
+		arg.ID,
+		arg.UserID,
+	)
+	var i Device
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.Platform,
+		&i.CreatedAt,
+		&i.LastSeenAt,
+		&i.RevokedAt,
+	)
+	return i, err
+}

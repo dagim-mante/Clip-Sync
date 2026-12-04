@@ -11,5 +11,8 @@ UPDATE devices SET last_seen_at = now() WHERE id = $1;
 SELECT * FROM devices WHERE user_id = $1 AND revoked_at IS NULL ORDER BY created_at;
 
 -- name: RevokeDevice :execrows
-UPDATE devices SET revoked_at = now() WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL; 
+UPDATE devices SET revoked_at = now() WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL;
+
+-- name: UpdateDeviceDetails :one
+UPDATE devices SET name = $1, platform = $2 WHERE id = $3 AND user_id = $4 AND revoked_at IS NULL RETURNING *;
 

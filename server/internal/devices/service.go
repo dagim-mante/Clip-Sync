@@ -3,6 +3,7 @@ package devices
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/dagim-mante/Clip-Sync/server/internal/apperr"
 	"github.com/dagim-mante/Clip-Sync/server/internal/authctx"
@@ -19,6 +20,20 @@ type Service struct {
 
 func NewService(store *store.Store) *Service {
 	return &Service{store: store}
+}
+
+func deviceName(n string) string {
+	if n = strings.TrimSpace(n); n != "" {
+		return n
+	}
+	return "Unknown device"
+}
+
+func platform(p string) string {
+	if p == "" {
+		return "unknown"
+	}
+	return p
 }
 
 func (s *Service) List(ctx context.Context, p authctx.Principal) ([]protocol.Device, error) {
@@ -59,4 +74,31 @@ func (s *Service) RevokeDevice(ctx context.Context, p authctx.Principal, deviceI
 		}
 		return q.RevokeDeviceRefreshToken(ctx, deviceId)
 	})
+}
+
+func (s *Service) UpdateDeviceDetails(ctx context.Context, p authctx.Principal, req protocol.UpdateDeviceReq, deviceID uuid.UUID) (*protocol.UpdateDeviceResp, error) {
+	var resp *protocol.UpdateDeviceResp
+	updatedDevice, err := s.store.UpdateDeviceDetails(ctx, db.UpdateDeviceDetailsParams{
+		ID:       deviceID,
+		UserID:   p.UserID,
+		Name:     deviceName(req.DeviceName),
+		Platform: platform(req.Platform),
+	})
+
+	if err != nil {
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+			return nil, apperr.ErrNotFound
+		case store.IsCheckViolation(err):
+			return nil, apperr.Validation(map[string]string{"deviceName": "is invalid"})
+		default:
+			return nil, err
+		}
+	}
+	resp = &protocol.UpdateDeviceResp{
+		ID:         updatedDevice.ID.String(),
+		DeviceName: updatedDevice.Name,
+		Platform:   updatedDevice.Platform,
+	}
+	return resp, err
 }

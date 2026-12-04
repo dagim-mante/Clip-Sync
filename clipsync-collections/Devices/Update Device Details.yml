@@ -1,0 +1,29 @@
+info:
+  name: Update Device Details
+  type: http
+  seq: 1
+
+http:
+  method: PUT
+  url: http://localhost:3000/v1/devices/:id
+  params:
+    - name: id
+      value: ace102e2-6d2e-4d9c-88a1-a6228b8e862e
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "deviceName": "Dagi's HP",
+        "platform": "linux"
+      }
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkaWQiOiI1OTM1N2NhOC05NjE3LTRiMzgtOTFhNi1iMTI4YzZiZTk4OWMiLCJpc3MiOiJjbGlwc3luYyIsInN1YiI6ImFlNjZiMTZlLTg5MDgtNDAzNC1hZDVlLTVjOWFhN2VlNmE5YyIsImV4cCI6MTc5NjQyMDY3MCwiaWF0IjoxNzk2NDE5NzcwfQ.UzpqmqbjExOlcApSFFhVuCsnICGJtaLCftAbD3OpEAw
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
