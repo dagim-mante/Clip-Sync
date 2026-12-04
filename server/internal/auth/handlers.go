@@ -20,6 +20,7 @@ func (h *Handler) RegisterPublic(g *echo.Group) {
 	g.POST("/register", h.register)
 	g.POST("/login", h.login)
 	g.POST("/refresh", h.refresh)
+	g.POST("/logout", h.logout)
 }
 
 func (h *Handler) register(c *echo.Context) error {
@@ -74,4 +75,21 @@ func (h *Handler) refresh(c *echo.Context) error {
 	}
 
 	return c.JSON(http.StatusAccepted, resp)
+}
+
+func (h *Handler) logout(c *echo.Context) error {
+	var req protocol.LogOutReq
+	if err := httpx.Bind(c, &req); err != nil {
+		return err
+	}
+
+	if err := c.Validate(req); err != nil {
+		return err
+	}
+
+	if err := h.svc.Logout(c.Request().Context(), req.RefreshToken); err != nil {
+		return err
+	}
+
+	return c.NoContent(http.StatusNoContent)
 }

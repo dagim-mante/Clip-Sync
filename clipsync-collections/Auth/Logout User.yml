@@ -1,0 +1,22 @@
+info:
+  name: Logout User
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: http://localhost:3000/v1/auth/logout
+  body:
+    type: json
+    data: |-
+      {
+        "refresh_token": "1bbf0137-0db1-433e-ac44-ad8ea76fd0da.TMpGNjxXtvFpQHz-7vGbdVot938BEz3u_UdALOITYKY"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

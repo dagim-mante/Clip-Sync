@@ -223,6 +223,28 @@ func (s *Service) Refresh(ctx context.Context, wire string) (*protocol.AuthResp,
 	return resp, nil
 }
 
+func (s *Service) Logout(ctx context.Context, wire string) error {
+	id, secret, ok := parseRefreshToken(wire)
+	if !ok {
+		return nil
+	}
+
+	rt, err := s.store.GetRefreshToken(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+
+	if err != nil {
+		return nil
+	}
+
+	if !secretMatches(rt.TokenHash, secret) {
+		return nil
+	}
+
+	return s.store.RevokeDeviceRefreshToken(ctx, rt.DeviceID)
+}
+
 // issueSession mints an access token + a new refresh token for (user, device),
 // stores the refresh token's hash, and returns the response the client receives.
 func (s *Service) issueSession(ctx context.Context, q *db.Queries, user db.User, device db.Device) (*protocol.AuthResp, error) {

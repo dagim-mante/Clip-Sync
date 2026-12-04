@@ -11,7 +11,8 @@ http:
     data: |-
       {
         "email": "dagimawimantefardo@gmail.com",
-        "password": "Password@12"
+        "password": "Password@12",
+        "deviceId": "ace102e2-6d2e-4d9c-88a1-a6228b8e862e"
       }
   auth: inherit
 
