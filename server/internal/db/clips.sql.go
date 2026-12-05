@@ -107,7 +107,7 @@ func (q *Queries) ListLatestClips(ctx context.Context, arg ListLatestClipsParams
 	return items, nil
 }
 
-const softDeleteClip = `-- name: SoftDeleteClip :exec
+const softDeleteClip = `-- name: SoftDeleteClip :execrows
 UPDATE clips 
 SET deleted_at = now(), content = '', seq = nextval('clips_seq') 
 WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
@@ -118,9 +118,12 @@ type SoftDeleteClipParams struct {
 	UserID uuid.UUID
 }
 
-func (q *Queries) SoftDeleteClip(ctx context.Context, arg SoftDeleteClipParams) error {
-	_, err := q.db.Exec(ctx, softDeleteClip, arg.ID, arg.UserID)
-	return err
+func (q *Queries) SoftDeleteClip(ctx context.Context, arg SoftDeleteClipParams) (int64, error) {
+	result, err := q.db.Exec(ctx, softDeleteClip, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const upsertClip = `-- name: UpsertClip :one

@@ -12,6 +12,7 @@ import (
 	"github.com/dagim-mante/Clip-Sync/server/internal/db"
 	"github.com/dagim-mante/Clip-Sync/server/internal/store"
 	"github.com/dagim-mante/Clip-Sync/shared/protocol"
+	"github.com/google/uuid"
 )
 
 const (
@@ -108,6 +109,22 @@ func (s *Service) History(ctx context.Context, p authctx.Principal) (*protocol.H
 		Clips:  toClips(clips),
 		Cursor: cursor,
 	}, nil
+}
+
+func (s *Service) Delete(ctx context.Context, p authctx.Principal, id uuid.UUID) error {
+	n, err := s.store.SoftDeleteClip(ctx, db.SoftDeleteClipParams{
+		ID:     id,
+		UserID: p.UserID,
+	})
+	if err != nil {
+		return err
+	}
+
+	if n == 0 {
+		return apperr.ErrNotFound // no rows affected
+	}
+
+	return nil
 }
 
 func toClip(clip db.Clip) protocol.Clip {

@@ -23,7 +23,7 @@ LIMIT $2;
 -- name: GetMaxClipSeq :one
 SELECT COALESCE(MAX(seq), 0)::bigint FROM clips WHERE user_id = $1;
 
--- name: SoftDeleteClip :exec
+-- name: SoftDeleteClip :execrows
 UPDATE clips 
 SET deleted_at = now(), content = '', seq = nextval('clips_seq') 
 WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL;

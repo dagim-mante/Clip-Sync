@@ -1,0 +1,22 @@
+info:
+  name: Delete Clip
+  type: http
+  seq: 1
+
+http:
+  method: DELETE
+  url: http://localhost:3000/v1/clips/:id
+  params:
+    - name: id
+      value: 00397dcb-9a4c-4831-a185-c95b6d6e6eb4
+      type: path
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkaWQiOiIzZDIzMzgyMi1jYTU1LTQ4YmUtYWEwNC1iMzhlMjNiZjlkZmIiLCJpc3MiOiJjbGlwc3luYyIsInN1YiI6ImFlNjZiMTZlLTg5MDgtNDAzNC1hZDVlLTVjOWFhN2VlNmE5YyIsImV4cCI6MTc5NjQyOTU2NywiaWF0IjoxNzk2NDI4NjY3fQ.P-nAPH6uZ3226kG3sqtF78SNF9z3SLWbD2fUs4MGicE
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

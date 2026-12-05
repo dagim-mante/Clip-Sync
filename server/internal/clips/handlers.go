@@ -8,6 +8,7 @@ import (
 	"github.com/dagim-mante/Clip-Sync/server/internal/authctx"
 	"github.com/dagim-mante/Clip-Sync/server/internal/httpx"
 	"github.com/dagim-mante/Clip-Sync/shared/protocol"
+	"github.com/google/uuid"
 	"github.com/labstack/echo/v5"
 )
 
@@ -23,6 +24,7 @@ func (h *Handlers) Register(g *echo.Group) {
 	g.GET("/", h.history)
 	g.POST("/", h.createClip)
 	g.GET("/sync", h.sync)
+	g.DELETE("/:id", h.delete)
 }
 
 func (h *Handlers) history(c *echo.Context) error {
@@ -84,6 +86,25 @@ func (h *Handlers) sync(c *echo.Context) error {
 	}
 
 	return c.JSON(http.StatusOK, resp)
+}
+
+func (h *Handlers) delete(c *echo.Context) error {
+	p, err := authctx.Get(c, "principal")
+	if err != nil {
+		return err
+	}
+
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		return apperr.ErrNotFound
+	}
+
+	err = h.svc.Delete(c.Request().Context(), p, id)
+	if err != nil {
+		return err
+	}
+
+	return c.NoContent(http.StatusNoContent)
 }
 
 func parseInt(s string, def int64) (int64, error) {
