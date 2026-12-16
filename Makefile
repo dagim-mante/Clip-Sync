@@ -5,7 +5,8 @@ export
         server/compose-up server/compose-down server/compose-ps \
         server/compose-logs server/compose-psql \
         server/migrate-create server/migrate-up server/migrate-down \
-		server/sqlc-gen
+		server/sqlc-gen \
+		client/dev
 
 # Run Server
 server/run:
@@ -44,3 +45,8 @@ server/migrate-down:
 # sqlc
 server/sqlc:
 	cd server && sqlc generate 
+
+
+# Client
+client/dev:
+	cd client && wails3 dev
