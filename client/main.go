@@ -1,10 +1,16 @@
 package main
 
 import (
+	"context"
 	"embed"
 
 	"log"
 
+	"github.com/dagim-mante/Clip-Sync/client/internal/api"
+	"github.com/dagim-mante/Clip-Sync/client/internal/config"
+	"github.com/dagim-mante/Clip-Sync/client/internal/secrets"
+	"github.com/dagim-mante/Clip-Sync/client/internal/services"
+	"github.com/dagim-mante/Clip-Sync/client/internal/session"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -17,12 +23,32 @@ import (
 var assets embed.FS
 
 func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
 
-	// Create a new Wails application by providing the necessary options.
+func run() error {
+	// 1. settings (server address, device id) and the session on top of them
+	settingsPath, err := config.DefaultPath()
+	if err != nil {
+		return err
+	}
+	settings, err := config.Open(settingsPath)
+	if err != nil {
+		return err
+	}
+	sess := session.New(settings, secrets.Keyring{}, func(baseURL string) session.AuthAPI {
+		return api.New(baseURL)
+	})
+
+	// 2. the app: services are the Go objects the frontend can call
 	app := application.New(application.Options{
-		Name:        "client",
-		Description: "A demo of using raw HTML & CSS",
-		Services:    []application.Service{},
+		Name:        "ClipSync",
+		Description: "Your clipboard, on every computer you use.",
+		Services: []application.Service{
+			application.NewService(services.NewAuthService(sess)),
+		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
 		},
@@ -31,27 +57,23 @@ func main() {
 		},
 	})
 
-	// Create a new window with the necessary options.
-	// 'Title' is the title of the window.
-	// 'Mac' options tailor the window when running on macOS.
-	// 'BackgroundColour' is the background colour of the window.
-	// 'URL' is the URL that will be loaded into the webview.
+	// 3. tell every window when the session changes (payload: session.Status)
+	sess.OnChange(func(st session.Status) {
+		app.Event.Emit("auth:changed", st)
+	})
+
+	// 4. the main window
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title: "Window 1",
-		// Window sized to the golden ratio (1000 / 618 ≈ 1.618).
-		Width:  1000,
-		Height: 618,
-		Mac: application.MacWindow{
-			InvisibleTitleBarHeight: 50,
-			Backdrop:                application.MacBackdropTranslucent,
-			TitleBar:                application.MacTitleBarHiddenInset,
-		},
-		BackgroundColour: application.NewRGB(255, 255, 255),
+		Title:            "ClipSync",
+		Width:            1000,
+		Height:           640,
+		MinWidth:         760,
+		MinHeight:        560,
+		BackgroundColour: application.NewRGB(244, 246, 243),
 		URL:              "/",
 	})
 
-	// If an error occurred while running the application, log it and exit.
-	if err := app.Run(); err != nil {
-		log.Fatal(err)
-	}
+	// 5. restore the previous session in the background, then run the app
+	sess.Start(context.Background())
+	return app.Run()
 }
