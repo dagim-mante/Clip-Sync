@@ -1,4 +1,4 @@
-module changeme
+module github.com/dagim-mante/Clip-Sync/client
 
 go 1.26.0
 
