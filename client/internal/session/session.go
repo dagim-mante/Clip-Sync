@@ -1,0 +1,130 @@
+// Package session owns "who is signed in": the tokens, the sign-in/sign-out
+// flows, restoring the session at startup, and keeping the access token fresh.
+package session
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"time"
+
+	"github.com/dagim-mante/Clip-Sync/client/internal/config"
+	"github.com/dagim-mante/Clip-Sync/shared/protocol"
+	"golang.org/x/sync/singleflight"
+)
+
+type State string
+
+const (
+	// StateRestoring: the app just started and is checking the stored session.
+	StateRestoring State = "restoring"
+	// StateLoggedOut: no session. Show the sign-in screen.
+	StateLoggedOut State = "logged_out"
+	// StateLoggedIn: signed in with a working session.
+	StateLoggedIn State = "logged_in"
+	// StateOffline: a session is stored but the server can't be reached right
+	// now. The app keeps retrying in the background.
+	StateOffline State = "offline"
+)
+
+// Status is what the UI needs to know. It is sent to the frontend as JSON.
+type Status struct {
+	State     State          `json:"state"`
+	User      *protocol.User `json:"user"`
+	ServerURL string         `json:"serverURL"`
+	LastEmail string         `json:"lastEmail"`
+}
+
+// AuthAPI is the part of the server API the session needs. *api.Client implements it.
+type AuthAPI interface {
+	Register(ctx context.Context, req protocol.RegisterReq) (*protocol.AuthResp, error)
+	Login(ctx context.Context, req protocol.LoginReq) (*protocol.AuthResp, error)
+	Refresh(ctx context.Context, refreshToken string) (*protocol.AuthResp, error)
+	Logout(ctx context.Context, refreshToken string) error
+}
+
+// TokenStore keeps the refresh token somewhere safe between runs.
+// Load returns "" with no error when nothing is stored. secrets.Keychain implements it
+type TokenStore interface {
+	Load() (string, error)
+	Save(token string) error
+	Delete() error
+}
+
+var (
+	ErrNotSignedIn     = errors.New("session: not signed in")
+	ErrAlreadySignedIn = errors.New("session: already signed in")
+)
+
+// refreshMargin: an access token with less than this left is refreshed before use.
+const refreshMargin = 30 * time.Second
+
+type Session struct {
+	cfg    *config.Store
+	tokens TokenStore
+	newAPI func(baseURL string) AuthAPI
+
+	sf   singleflight.Group //make concurrent refresh requests share one request
+	wake chan struct{}      // retry now signal on offline loop
+
+	mu          sync.Mutex // guards everything below
+	state       State
+	user        *protocol.User
+	api         AuthAPI
+	refresh     string
+	accessToken string
+	accessExp   time.Time
+	onChange    func(Status)
+}
+
+func New(cfg *config.Store, tokens TokenStore, newAPI func(baseURL string) AuthAPI) *Session {
+	return &Session{
+		cfg:    cfg,
+		tokens: tokens,
+		newAPI: newAPI,
+		wake:   make(chan struct{}),
+		state:  StateRestoring,
+		api:    newAPI(cfg.Get().ServerURL),
+	}
+}
+
+func (s *Session) OnChange(fn func(Status)) {
+	s.mu.Lock()
+	s.onChange = fn
+	s.mu.Unlock()
+}
+
+func (s *Session) Status() Status {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.statusLocked()
+}
+
+func (s *Session) statusLocked() Status {
+	c := s.cfg.Get()
+	st := Status{State: s.state, ServerURL: c.ServerURL, LastEmail: c.Email}
+	if s.user != nil {
+		u := *s.user
+		st.User = &u
+	}
+	return st
+}
+
+func (s *Session) SetState(next State, user *protocol.User) {
+	s.mu.Lock()
+	changed := s.state != next || !sameUser(s.user, user)
+	s.state, s.user = next, user
+	st, cb := s.statusLocked(), s.onChange
+	s.mu.Unlock()
+
+	if changed && cb != nil {
+		cb(st)
+	}
+}
+
+func sameUser(a, b *protocol.User) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
