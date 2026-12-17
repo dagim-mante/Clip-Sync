@@ -54,6 +54,13 @@ func (as *AuthService) Login(ctx context.Context, in LoginInput) AuthResult {
 	return as.success()
 }
 
+func (as *AuthService) Register(ctx context.Context, in RegisterInput) AuthResult {
+	if err := as.sess.Register(ctx, in.ServerURL, in.Name, in.Email, in.Password); err != nil {
+		return as.failure(err)
+	}
+	return as.success()
+}
+
 func (as *AuthService) success() AuthResult {
 	return AuthResult{OK: true, Status: as.sess.Status()}
 }

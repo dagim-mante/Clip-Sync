@@ -8,5 +8,6 @@ export {
 
 export type {
     AuthResult,
-    LoginInput
+    LoginInput,
+    RegisterInput
 } from "./models.js";

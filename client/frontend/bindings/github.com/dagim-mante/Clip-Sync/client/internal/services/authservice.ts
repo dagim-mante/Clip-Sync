@@ -17,6 +17,10 @@ export function Login($in: $models.LoginInput): $CancellablePromise<$models.Auth
     return $Call.ByID(2754051486, $in);
 }
 
+export function Register($in: $models.RegisterInput): $CancellablePromise<$models.AuthResult> {
+    return $Call.ByID(419911284, $in);
+}
+
 /**
  * Status returns the current sessions state
  */

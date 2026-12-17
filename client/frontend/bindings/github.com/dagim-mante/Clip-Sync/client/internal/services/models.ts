@@ -24,3 +24,10 @@ export interface LoginInput {
     "email": string;
     "password": string;
 }
+
+export interface RegisterInput {
+    "serverUrl": string;
+    "name": string;
+    "email": string;
+    "password": string;
+}
