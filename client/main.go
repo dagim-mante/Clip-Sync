@@ -67,7 +67,6 @@ func run() error {
 	sess := session.New(settings, secrets.Keyring{}, client)
 	hist := history.New(history.DefaultMax)
 	clips := clipsapi.New(client, sess)
-	engine := syncer.New(clips, hist, syncer.Options{})
 
 	// 3. the app: a background (tray) app. Closing every window does not quit;
 	// only the tray's Quit does. A second launch shows the running instance.
@@ -106,24 +105,35 @@ func run() error {
 		Linux:   application.LinuxOptions{DisableQuitOnLastWindowClosed: true},
 	})
 
-	// 4. windows (hidden), tray and hotkey; services that need them
+	// 4. the sync engine (it watches and writes the system clipboard), the
+	// windows (hidden), tray and hotkey, and the services that need them
+	engine := syncer.New(clips, hist, app.Clipboard, sess.DeviceID, syncer.Options{})
+	prefs := settings.Get()
+	engine.SetPaused(prefs.Paused)
+	engine.SetApplyRemote(prefs.ApplyRemote)
+
 	sh = newShell(app, sess, engine)
+	hotkeys := services.NewHotkeys(app.GlobalShortcut, sh.togglePopup)
 	app.RegisterService(application.NewService(services.NewClipService(services.ClipServiceDeps{
 		Session:     sess,
 		History:     hist,
-		Clipboard:   app.Clipboard,
+		Clipboard:   engine, // writes are marked as ours: never pushed back
 		HidePopup:   sh.hidePopup,
 		Clips:       clips,
 		Engine:      engine,
 		DeviceNames: names,
 	})))
+	app.RegisterService(application.NewService(services.NewSettingsService(settings, hotkeys, engine)))
 	tray.New(app, tray.Actions{
 		ShowClipboard: sh.showPopup,
 		OpenMain:      sh.showMain,
 		Quit:          app.Quit,
 	})
+	// Bound once the app runs: before that Wails only queues the shortcut and
+	// an OS rejection would not come back to us. A failure is logged and shown
+	// in Settings; the tray still works.
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
-		_ = sh.registerHotkey(DefaultHotkey) // failure is logged; the tray still works
+		_ = hotkeys.Bind(services.HotkeyFromSettings(settings.Get()))
 	})
 
 	// 5. the frontend re-reads the history whenever it changes, and follows the engine

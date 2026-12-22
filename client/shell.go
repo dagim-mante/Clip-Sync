@@ -1,8 +1,6 @@
 package main
 
 import (
-	"log"
-	"sync"
 	"sync/atomic"
 
 	"github.com/dagim-mante/Clip-Sync/client/internal/session"
@@ -10,11 +8,8 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
-// DefaultHotkey opens the clipboard popup from anywhere.
-const DefaultHotkey = "CmdOrCtrl+Shift+V"
-
-// shell owns the two windows, the global hotkey and the rules for showing
-// them. The tray and the hotkey both go through showPopup.
+// shell owns the two windows and the rules for showing them. The tray and
+// the global hotkey both go through showPopup.
 type shell struct {
 	app    *application.App
 	sess   *session.Session
@@ -23,10 +18,6 @@ type shell struct {
 	popup *application.WebviewWindow
 
 	quitting atomic.Bool // set on shutdown: windows may really close then
-
-	mu        sync.Mutex
-	hotkey    string
-	hotkeyErr error // last registration failure, surfaced to settings later
 }
 
 // syncNower asks the sync engine for an immediate round. *syncer.Engine implements it.
@@ -111,21 +102,4 @@ func (s *shell) hidePopup() { s.popup.Hide() }
 func (s *shell) showMain() {
 	s.main.Show()
 	s.main.Focus()
-}
-
-// registerHotkey binds accel to the popup. It must run after the app has
-// started: before that Wails only queues the binding and reports an OS
-// rejection to its error handler instead of returning it. A failure is
-// logged and kept for the settings screen; the app keeps running.
-func (s *shell) registerHotkey(accel string) error {
-	err := s.app.GlobalShortcut.Register(accel, s.togglePopup)
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.hotkeyErr = err
-	if err != nil {
-		log.Printf("shell: global hotkey %s is unavailable: %v", accel, err)
-		return err
-	}
-	s.hotkey = accel
-	return nil
 }

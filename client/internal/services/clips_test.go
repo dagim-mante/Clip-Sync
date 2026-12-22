@@ -29,7 +29,7 @@ type fakeClipboard struct {
 	fail bool
 }
 
-func (f *fakeClipboard) SetText(s string) bool {
+func (f *fakeClipboard) WriteClipboard(s string) bool {
 	if f.fail {
 		return false
 	}

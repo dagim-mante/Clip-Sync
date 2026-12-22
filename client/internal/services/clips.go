@@ -23,10 +23,10 @@ const clipDeleteTimeout = 10 * time.Second
 // text stays in Go: search runs here and Use writes it from here.
 const previewRunes = 200
 
-// Clipboard is the system clipboard as ClipService needs it.
-// *application.ClipboardManager implements it.
+// Clipboard writes to the system clipboard as the app (not as a user copy),
+// so the write is not pushed back to the server. *syncer.Engine implements it.
 type Clipboard interface {
-	SetText(text string) bool
+	WriteClipboard(text string) bool
 }
 
 // ClipDeleter deletes a clip on the server. *clipsapi.Client implements it.
@@ -112,7 +112,7 @@ func (cs *ClipService) Use(id string) ClipActionResult {
 	if !ok {
 		return ClipActionResult{Code: "not_found", Message: "This clip is gone. It may have been deleted on another device."}
 	}
-	if !cs.d.Clipboard.SetText(c.Content) {
+	if !cs.d.Clipboard.WriteClipboard(c.Content) {
 		return ClipActionResult{Code: "clipboard_error", Message: "Couldn’t write to the clipboard. Try again."}
 	}
 	cs.d.HidePopup()

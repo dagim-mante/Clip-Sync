@@ -1,59 +1,108 @@
-# Welcome to Your New Wails3 Project!
+# ClipSync desktop client
 
-Congratulations on generating your Wails3 application! This README will guide you through the next steps to get your project up and running.
+ClipSync syncs your text clipboard history across your computers. The client
+is a background app: it lives in the system tray, watches the clipboard, and
+opens a small history popup from a global shortcut.
 
-## Getting Started
+Built with [Wails v3](https://v3.wails.io/) (Go) and React + TypeScript.
 
-1. Navigate to your project directory in the terminal.
+## Running it
 
-2. To run your application in development mode, use the following command:
-
-   ```
-   wails3 dev
-   ```
-
-   This will start your application and enable hot-reloading for both frontend and backend changes.
-
-3. To build your application for production, use:
+1. Start the server (see the repository root `Makefile`: `make server/compose-up`,
+   `make server/migrate-up`, `make server/run`).
+2. Set the server address in the repository root `.env`:
 
    ```
-   wails3 build
+   CLIPSYNC_SERVER_URL=http://localhost:3000
    ```
 
-   This will create a production-ready executable in the `build` directory.
+   The client reads the first `.env` it finds next to the executable, then in
+   the working directory and its parents. Variables already set in the
+   environment win. Plain `http://` is only accepted for localhost.
+3. From `client/`: `wails3 dev` (or `make client/dev` from the root).
 
-## Exploring Wails3 Features
+Build a release with `wails3 build`; the binary lands in `client/bin/`.
 
-Now that you have your project set up, it's time to explore the features that Wails3 offers:
+## Using it
 
-1. **Check out the examples**: The best way to learn is by example. Visit the `examples` directory in the `v3/examples` directory to see various sample applications.
+- **Tray icon:** click to open the clipboard popup. The menu has *Show clipboard*,
+  *Open ClipSync…* (sign-in, devices, settings) and *Quit ClipSync*. Closing a
+  window only hides it; *Quit* is the only way to exit.
+- **Shortcut:** `Ctrl+Shift+V` (`⌘⇧V` on macOS) opens or closes the popup from
+  any app. Change it under Settings. If another app owns it, Settings says so
+  and the tray keeps working. On Linux/Wayland the desktop portal decides
+  which keys are allowed.
+- **Popup:** type to search, `↑`/`↓` to select, `Enter` (or click) to copy the
+  clip to the clipboard, `Shift+Del` (or ×) to delete it on every device,
+  `Esc` to close. It does not paste for you.
+- **Settings:** the shortcut, *Pause sync*, and *Put clips from other devices
+  on this clipboard* (off by default: new clips from other devices then only
+  appear in the popup).
 
-2. **Run an example**: To run any of the examples, navigate to the example's directory and use:
+Only one copy of the app runs at a time; launching it again shows the
+running one.
 
-   ```
-   go run .
-   ```
+## How sync works
 
-   Note: Some examples may be under development during the alpha phase.
+- The clipboard is read every 500 ms (there is no change event). New text is
+  queued (up to 50 clips; the oldest is dropped when full) and pushed by one
+  worker. Network and server errors are retried with backoff (1 s → 30 s);
+  text the server rejects is dropped.
+- Text that is empty, over 100 KB, not valid UTF-8, or contains NUL bytes is
+  never uploaded. Whatever is on the clipboard when you sign in is not uploaded.
+- Text ClipSync itself writes (picking a clip, or a clip arriving from another
+  device) is never pushed back.
+- Every 2 s (and whenever the popup opens) the client asks the server for
+  changes since its cursor, re-reading the last 20 sequence numbers to catch
+  late commits. Deletions from other devices are applied. Errors back off
+  2 s → 30 s and the popup shows *offline*.
+- While paused, nothing is uploaded or downloaded; copies made during the
+  pause are not uploaded afterwards.
+- If the server rejects the session (device removed, token invalid) the app
+  signs out and stops syncing.
+- Clip text is kept in memory only. It is never written to disk or to logs
+  (logs show lengths and ids).
 
-3. **Explore the documentation**: Visit the [Wails3 documentation](https://v3.wails.io/) for in-depth guides and API references.
+## Layout
 
-4. **Join the community**: Have questions or want to share your progress? Join the [Wails Discord](https://discord.gg/JDdSxwjhGf) or visit the [Wails discussions on GitHub](https://github.com/wailsapp/wails/discussions).
+```
+main.go             wiring: config, session, engine, services, windows, tray
+shell.go            the two windows (main, popup) and when to show them
+internal/
+  api/              HTTP client, errors (auth and devices routes)
+  clipsapi/         clip routes + 401 handling (refresh once, else sign out)
+  config/           .env loading, server URL, settings.json
+  history/          in-memory clip list (newest first)
+  platform/         device name and OS for sign-in
+  secrets/          refresh token in the OS keychain
+  services/         Wails services bound to the frontend (Auth, Devices,
+                    Clip, Settings) and their helpers
+  session/          sign-in state, tokens, refresh loop
+  syncer/           the sync engine: watcher, outbox, poller
+  tray/             tray icon and menu
+  watcher/          clipboard polling and the loop breaker
+frontend/src/
+  api/              the only files that import the generated Go bindings
+  pages/            Login, Register, Devices, Settings, Popup
+  components/ ...
+```
 
-## Project Structure
+Settings live in `settings.json` in the user config directory
+(`%AppData%\ClipSync` on Windows); the refresh token is in the OS keychain.
 
-Take a moment to familiarize yourself with your project structure:
+## Tray icons
 
-- `frontend/`: Contains your frontend code (HTML, CSS, JavaScript/TypeScript)
-- `main.go`: The entry point of your Go backend
-- `app.go`: Define your application structure and methods here
-- `wails.json`: Configuration file for your Wails project
+`internal/tray/icons/` holds generated placeholders. Replace them with the
+real artwork, same names, PNG, about 64×64:
 
-## Next Steps
+- `tray-light.png`: dark glyph for light taskbars and menu bars
+- `tray-dark.png`: light glyph for dark ones
+- `tray-template.png`: black glyph with transparency (macOS template image)
 
-1. Modify the frontend in the `frontend/` directory to create your desired UI.
-2. Add backend functionality in `main.go`.
-3. Use `wails3 dev` to see your changes in real-time.
-4. When ready, build your application with `wails3 build`.
+## Development
 
-Happy coding with Wails3! If you encounter any issues or have questions, don't hesitate to consult the documentation or reach out to the Wails community.
+- Go tests (fakes for the clipboard and the API, no Wails needed):
+  `go test ./internal/...` (add `-race` if you have a C compiler; it needs cgo).
+- Frontend checks: `cd frontend && npx tsc --noEmit && npm run build`.
+- After changing a bound service, regenerate the bindings the way the
+  Taskfile does: `wails3 generate bindings -clean=true -ts -i`.

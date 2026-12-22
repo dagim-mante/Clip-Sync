@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { NavLink } from "react-router";
 import { useSession } from "../../context/SessionContext";
 import Button from "../Button";
 
@@ -17,7 +18,13 @@ export default function AppHeader() {
 
   return (
     <header className="app-header">
-      <span className="wordmark">ClipSync</span>
+      <div className="app-header__nav">
+        <span className="wordmark">ClipSync</span>
+        <nav className="nav" aria-label="Main">
+          <NavLink to="/devices" className="nav__link">Devices</NavLink>
+          <NavLink to="/settings" className="nav__link">Settings</NavLink>
+        </nav>
+      </div>
       <div className="app-header__account">
         {status.user && (
           <span className="app-header__user">

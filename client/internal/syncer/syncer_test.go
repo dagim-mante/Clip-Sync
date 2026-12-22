@@ -10,6 +10,7 @@ import (
 
 	"github.com/dagim-mante/Clip-Sync/client/internal/clipsapi"
 	"github.com/dagim-mante/Clip-Sync/client/internal/history"
+	"github.com/dagim-mante/Clip-Sync/client/internal/watcher"
 	"github.com/dagim-mante/Clip-Sync/shared/protocol"
 )
 
@@ -24,6 +25,69 @@ type fakeAPI struct {
 	inFlight  atomic.Int32
 	maxFlight atomic.Int32
 	block     chan struct{} // if set, each Sync waits for a value
+	pushFn    func(content string) (*protocol.Clip, error)
+	pushes    []string
+	pushSeq   atomic.Int64
+}
+
+func (f *fakeAPI) Push(_ context.Context, content string) (*protocol.Clip, error) {
+	f.mu.Lock()
+	fn := f.pushFn
+	f.mu.Unlock()
+	if fn != nil {
+		if c, err := fn(content); err != nil || c != nil {
+			if err == nil {
+				f.mu.Lock()
+				f.pushes = append(f.pushes, content)
+				f.mu.Unlock()
+			}
+			return c, err
+		}
+	}
+	f.mu.Lock()
+	f.pushes = append(f.pushes, content)
+	f.mu.Unlock()
+	seq := 1000 + f.pushSeq.Add(1)
+	return &protocol.Clip{ID: "pushed-" + content, DeviceID: "me", Content: content, Hash: watcher.Hash(content), Seq: seq, Kind: "text"}, nil
+}
+
+func (f *fakeAPI) pushed() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.pushes...)
+}
+
+// fakeClipboard is the system clipboard.
+type fakeClipboard struct {
+	mu     sync.Mutex
+	text   string
+	writes int
+}
+
+func (c *fakeClipboard) Text() (string, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.text, true
+}
+
+func (c *fakeClipboard) SetText(s string) bool {
+	c.mu.Lock()
+	c.text = s
+	c.writes++
+	c.mu.Unlock()
+	return true
+}
+
+func (c *fakeClipboard) get() (string, int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.text, c.writes
+}
+
+// newEngine builds an engine on a fake clipboard; "me" is this device.
+func newEngine(api *fakeAPI, h *history.Store, opt Options) (*Engine, *fakeClipboard) {
+	cb := &fakeClipboard{}
+	return New(api, h, cb, func() string { return "me" }, opt), cb
 }
 
 type syncCall struct {
@@ -75,11 +139,14 @@ func (f *fakeAPI) calls() []syncCall {
 
 func fast() Options {
 	return Options{
-		PollInterval:   40 * time.Millisecond,
-		RequestTimeout: time.Second,
-		BackoffMin:     20 * time.Millisecond,
-		BackoffMax:     80 * time.Millisecond,
-		NoJitter:       true,
+		PollInterval:      40 * time.Millisecond,
+		RequestTimeout:    time.Second,
+		BackoffMin:        20 * time.Millisecond,
+		BackoffMax:        80 * time.Millisecond,
+		PushBackoffMin:    10 * time.Millisecond,
+		PushBackoffMax:    40 * time.Millisecond,
+		ClipboardInterval: 5 * time.Millisecond,
+		NoJitter:          true,
 	}
 }
 
@@ -152,7 +219,7 @@ func TestHistoryThenPagedSyncWithOverlap(t *testing.T) {
 		return &protocol.SyncResp{Cursor: after}, nil
 	}
 	h := history.New(10)
-	e := New(api, h, fast())
+	e := newEngineOnly(api, h, fast())
 	e.Start(context.Background())
 	defer stop(t, e)
 
@@ -181,7 +248,7 @@ func TestTombstoneRemovesAndBumpMovesToTop(t *testing.T) {
 		return &protocol.SyncResp{Cursor: 5}, nil
 	}
 	h := history.New(10)
-	e := New(api, h, fast())
+	e := newEngineOnly(api, h, fast())
 	e.Start(context.Background())
 	defer stop(t, e)
 
@@ -200,7 +267,7 @@ func TestBackoffAfterErrorsThenRecovers(t *testing.T) {
 	h := history.New(10)
 	var states []State
 	var smu sync.Mutex
-	e := New(api, h, fast())
+	e := newEngineOnly(api, h, fast())
 	e.OnStatus(func(s Status) { smu.Lock(); states = append(states, s.State); smu.Unlock() })
 	e.Start(context.Background())
 	defer stop(t, e)
@@ -229,7 +296,7 @@ func TestBackoffAfterErrorsThenRecovers(t *testing.T) {
 
 func TestNoOverlappingRounds(t *testing.T) {
 	api := &fakeAPI{hist: protocol.HistoryResp{}, block: make(chan struct{})}
-	e := New(api, history.New(10), fast())
+	e := newEngineOnly(api, history.New(10), fast())
 	e.Start(context.Background())
 	defer stop(t, e)
 
@@ -252,7 +319,7 @@ func TestSyncNowRunsAtOnceAndResetsTimer(t *testing.T) {
 	opt := fast()
 	opt.PollInterval = 300 * time.Millisecond
 	api := &fakeAPI{hist: protocol.HistoryResp{}}
-	e := New(api, history.New(10), opt)
+	e := newEngineOnly(api, history.New(10), opt)
 	start := time.Now()
 	e.Start(context.Background())
 	defer stop(t, e)
@@ -273,7 +340,7 @@ func TestSyncNowRunsAtOnceAndResetsTimer(t *testing.T) {
 func TestSessionEndedStopsEngine(t *testing.T) {
 	api := &fakeAPI{hist: protocol.HistoryResp{}}
 	api.syncFn = func(int64, int) (*protocol.SyncResp, error) { return nil, clipsapi.ErrSessionEnded }
-	e := New(api, history.New(10), fast())
+	e := newEngineOnly(api, history.New(10), fast())
 	e.Start(context.Background())
 
 	eventually(t, "signed out", func() bool { return e.Status().State == StateSignedOut && len(api.calls()) == 1 })
@@ -294,7 +361,7 @@ func TestSessionEndedStopsEngine(t *testing.T) {
 
 func TestHistoryErrorRetriesAndSessionEndStops(t *testing.T) {
 	api := &fakeAPI{histErr: clipsapi.ErrSessionEnded}
-	e := New(api, history.New(10), fast())
+	e := newEngineOnly(api, history.New(10), fast())
 	e.Start(context.Background())
 	eventually(t, "signed out", func() bool { return e.Status().State == StateSignedOut })
 	stop(t, e)
@@ -308,7 +375,7 @@ func TestStopEndsGoroutinesAndNothingIsAppliedAfter(t *testing.T) {
 		return &protocol.SyncResp{Clips: []protocol.Clip{clip("x"+string(rune('a'+s%26)), 100+s)}, Cursor: 100 + s}, nil
 	}
 	h := history.New(500)
-	e := New(api, h, Options{PollInterval: time.Millisecond, BackoffMin: time.Millisecond, NoJitter: true})
+	e := newEngineOnly(api, h, Options{PollInterval: time.Millisecond, BackoffMin: time.Millisecond, NoJitter: true})
 	e.Start(context.Background())
 	eventually(t, "some rounds", func() bool { return len(api.calls()) > 5 })
 
@@ -325,7 +392,7 @@ func TestStopEndsGoroutinesAndNothingIsAppliedAfter(t *testing.T) {
 
 func TestStartIsIdempotentAndRestartWaitsForOldRun(t *testing.T) {
 	api := &fakeAPI{hist: protocol.HistoryResp{}}
-	e := New(api, history.New(10), fast())
+	e := newEngineOnly(api, history.New(10), fast())
 	ctx := context.Background()
 	e.Start(ctx)
 	e.Start(ctx) // no second run
@@ -337,4 +404,9 @@ func TestStartIsIdempotentAndRestartWaitsForOldRun(t *testing.T) {
 		t.Fatalf("two runs overlapped (max in flight %d)", m)
 	}
 	stop(t, e)
+}
+
+func newEngineOnly(api *fakeAPI, h *history.Store, opt Options) *Engine {
+	e, _ := newEngine(api, h, opt)
+	return e
 }

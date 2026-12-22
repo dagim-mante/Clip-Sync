@@ -4,10 +4,12 @@
 import * as AuthService from "./authservice.js";
 import * as ClipService from "./clipservice.js";
 import * as DevicesService from "./devicesservice.js";
+import * as SettingsService from "./settingsservice.js";
 export {
     AuthService,
     ClipService,
-    DevicesService
+    DevicesService,
+    SettingsService
 };
 
 export type {
@@ -19,5 +21,7 @@ export type {
     DevicesResult,
     LoginInput,
     RegisterInput,
+    SettingsResult,
+    SettingsView,
     UpdateDeviceInput
 } from "./models.js";

@@ -7,6 +7,7 @@ import LoginPage from "../pages/Login";
 import RegisterPage from "../pages/Register";
 import DevicesPage from "../pages/Devices";
 import PopupPage from "../pages/Popup";
+import SettingsPage from "../pages/Settings";
 
 export default function AppRouter() {
   return (
@@ -22,6 +23,7 @@ export default function AppRouter() {
             </Route>
             <Route element={<ProtectedRoute />}>
               <Route path="/devices" element={<DevicesPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/devices" replace />} />
           </Routes>

@@ -1,6 +1,10 @@
-// Package syncer is the background sync engine: it fills the history from the
-// server and polls for clips from other devices. It has no Wails imports and
-// is tested with a fake clips API.
+// Package syncer is the background sync engine. While signed in it:
+//   - fills the history from the server and polls for clips from other devices,
+//   - watches the local clipboard and pushes new text through a bounded outbox,
+//   - optionally writes the newest clip from another device to the clipboard.
+//
+// It has no Wails imports and is tested with fakes for the clipboard and the
+// clips API. It never logs clipboard content, only lengths and ids.
 package syncer
 
 import (
@@ -14,13 +18,21 @@ import (
 
 	"github.com/dagim-mante/Clip-Sync/client/internal/clipsapi"
 	"github.com/dagim-mante/Clip-Sync/client/internal/history"
+	"github.com/dagim-mante/Clip-Sync/client/internal/watcher"
 	"github.com/dagim-mante/Clip-Sync/shared/protocol"
 )
 
 // ClipsAPI is the server API the engine uses. *clipsapi.Client implements it.
 type ClipsAPI interface {
+	Push(ctx context.Context, content string) (*protocol.Clip, error)
 	History(ctx context.Context) (*protocol.HistoryResp, error)
 	Sync(ctx context.Context, after int64, limit int) (*protocol.SyncResp, error)
+}
+
+// Clipboard is the system clipboard. *application.ClipboardManager implements it.
+type Clipboard interface {
+	Text() (string, bool)
+	SetText(text string) bool
 }
 
 // State is what the engine is doing, for the tray and the popup.
@@ -42,27 +54,34 @@ type Status struct {
 
 // Options tunes the timing; zero values take the defaults. Tests shrink them.
 type Options struct {
-	PollInterval   time.Duration // between rounds when healthy (2 s)
-	RequestTimeout time.Duration // per request (5 s)
-	BackoffMin     time.Duration // first delay after an error (2 s)
-	BackoffMax     time.Duration // longest delay after errors (30 s)
-	Overlap        int64         // re-read this many seqs before the cursor (20)
-	PageSize       int           // clips per sync request (100)
-	NoJitter       bool          // tests: exact delays
+	PollInterval      time.Duration // between rounds when healthy (2 s)
+	RequestTimeout    time.Duration // per request (5 s)
+	BackoffMin        time.Duration // poll: first delay after an error (2 s)
+	BackoffMax        time.Duration // poll: longest delay after errors (30 s)
+	PushBackoffMin    time.Duration // push: first retry delay (1 s)
+	PushBackoffMax    time.Duration // push: longest retry delay (30 s)
+	ClipboardInterval time.Duration // clipboard reads (500 ms)
+	OutboxSize        int           // queued pushes before the oldest is dropped (50)
+	Overlap           int64         // re-read this many seqs before the cursor (20)
+	PageSize          int           // clips per sync request (100)
+	NoJitter          bool          // tests: exact delays
 }
 
 func (o *Options) defaults() {
-	if o.PollInterval <= 0 {
-		o.PollInterval = 2 * time.Second
+	def := func(d *time.Duration, v time.Duration) {
+		if *d <= 0 {
+			*d = v
+		}
 	}
-	if o.RequestTimeout <= 0 {
-		o.RequestTimeout = 5 * time.Second
-	}
-	if o.BackoffMin <= 0 {
-		o.BackoffMin = 2 * time.Second
-	}
-	if o.BackoffMax <= 0 {
-		o.BackoffMax = 30 * time.Second
+	def(&o.PollInterval, 2*time.Second)
+	def(&o.RequestTimeout, 5*time.Second)
+	def(&o.BackoffMin, 2*time.Second)
+	def(&o.BackoffMax, 30*time.Second)
+	def(&o.PushBackoffMin, time.Second)
+	def(&o.PushBackoffMax, 30*time.Second)
+	def(&o.ClipboardInterval, watcher.DefaultInterval)
+	if o.OutboxSize <= 0 {
+		o.OutboxSize = 50
 	}
 	if o.Overlap <= 0 {
 		o.Overlap = 20
@@ -73,9 +92,11 @@ func (o *Options) defaults() {
 }
 
 type Engine struct {
-	api  ClipsAPI
-	hist *history.Store
-	opt  Options
+	api      ClipsAPI
+	hist     *history.Store
+	cb       Clipboard
+	myDevice func() string
+	opt      Options
 
 	syncNow chan struct{} // buffered(1): a manual "sync now" request
 
@@ -85,28 +106,41 @@ type Engine struct {
 	done     chan struct{}
 	lastDone chan struct{} // the most recent run's done, kept after Stop
 
-	// applyMu makes "is this run still current?" and "write to history"
-	// atomic, so nothing lands in the history after Stop returns.
+	// applyMu makes "is this run still current?" and "write to history or
+	// clipboard" atomic, so nothing is written after Stop returns.
 	applyMu sync.Mutex
 
-	mu       sync.Mutex
-	status   Status
-	onStatus func(Status)
+	mu          sync.Mutex
+	base        State // what the run is doing; Status shows paused on top
+	lastSync    *time.Time
+	published   State
+	onStatus    func(Status)
+	paused      bool
+	applyRemote bool
+	watch       *watcher.Watcher // the current run's, nil when not running
+	out         *outbox          // the current run's, nil when not running
+	remoteSeq   int64            // newest seq considered for applyRemote
 }
 
-func New(api ClipsAPI, hist *history.Store, opt Options) *Engine {
+// New creates a stopped engine. myDevice returns this device's id, to tell
+// our clips from other devices'.
+func New(api ClipsAPI, hist *history.Store, cb Clipboard, myDevice func() string, opt Options) *Engine {
 	opt.defaults()
 	return &Engine{
-		api:     api,
-		hist:    hist,
-		opt:     opt,
-		syncNow: make(chan struct{}, 1),
-		status:  Status{State: StateSignedOut},
+		api:       api,
+		hist:      hist,
+		cb:        cb,
+		myDevice:  myDevice,
+		opt:       opt,
+		syncNow:   make(chan struct{}, 1),
+		base:      StateSignedOut,
+		published: StateSignedOut,
 	}
 }
 
 // OnStatus sets the function called when the State changes (not on every
-// successful round: LastSync alone does not notify).
+// successful round: LastSync alone does not notify). It may run while the
+// engine holds an internal lock: it must not call Stop.
 func (e *Engine) OnStatus(fn func(Status)) {
 	e.mu.Lock()
 	e.onStatus = fn
@@ -116,7 +150,62 @@ func (e *Engine) OnStatus(fn func(Status)) {
 func (e *Engine) Status() Status {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return e.status
+	return e.statusLocked()
+}
+
+func (e *Engine) statusLocked() Status {
+	st := Status{State: e.base, LastSync: e.lastSync}
+	if e.paused && e.base != StateSignedOut {
+		st.State = StatePaused
+	}
+	return st
+}
+
+// SetPaused stops or resumes syncing in both directions. Copies made while
+// paused are never uploaded; clips queued before the pause are dropped.
+func (e *Engine) SetPaused(p bool) {
+	e.mu.Lock()
+	e.paused = p
+	w, out := e.watch, e.out
+	e.mu.Unlock()
+	if w != nil {
+		w.SetPaused(p)
+	}
+	if p && out != nil {
+		if n := out.clear(); n > 0 {
+			log.Printf("syncer: paused, dropped %d queued clip(s)", n)
+		}
+	}
+	e.publish()
+	if !p {
+		e.SyncNow()
+	}
+}
+
+func (e *Engine) Paused() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.paused
+}
+
+// SetApplyRemote turns on or off writing the newest clip from another device
+// to the local clipboard as it arrives.
+func (e *Engine) SetApplyRemote(on bool) {
+	e.mu.Lock()
+	e.applyRemote = on
+	e.mu.Unlock()
+}
+
+// WriteClipboard writes text to the system clipboard as ours: the watcher
+// is told first, so the write is not pushed back as a new copy.
+func (e *Engine) WriteClipboard(text string) bool {
+	e.mu.Lock()
+	w := e.watch
+	e.mu.Unlock()
+	if w != nil {
+		w.MarkWritten(text)
+	}
+	return e.cb.SetText(text)
 }
 
 // Start runs the engine until ctx ends or Stop is called. It is a no-op while
@@ -137,7 +226,7 @@ func (e *Engine) Start(ctx context.Context) {
 		if prev != nil {
 			<-prev // the previous run has exited: no two runs overlap
 		}
-		e.run(runCtx)
+		e.run(runCtx, cancel)
 		e.runMu.Lock()
 		if e.done == done { // not replaced by a newer Start
 			e.cancel, e.done = nil, nil
@@ -147,10 +236,10 @@ func (e *Engine) Start(ctx context.Context) {
 	}()
 }
 
-// Stop ends the current run and returns a channel closed once its goroutines
-// have exited. It never blocks, so it is safe to call from a session callback
-// that the engine itself triggered. After Stop returns nothing more is
-// written to the history.
+// Stop ends the current run and returns a channel closed once all of its
+// goroutines have exited. It never blocks, so it is safe to call from a
+// session callback that the engine itself triggered. After Stop returns
+// nothing more is written to the history or the clipboard.
 func (e *Engine) Stop() <-chan struct{} {
 	e.runMu.Lock()
 	cancel, done := e.cancel, e.done
@@ -177,13 +266,82 @@ func (e *Engine) SyncNow() {
 	}
 }
 
-func (e *Engine) run(ctx context.Context) {
+// run is one signed-in session of syncing. end cancels it from inside
+// (the session ended).
+func (e *Engine) run(ctx context.Context, end context.CancelFunc) {
+	out := newOutbox(e.opt.OutboxSize)
+	w := watcher.New(e.cb, e.opt.ClipboardInterval, out.add)
+	e.mu.Lock()
+	w.SetPaused(e.paused)
+	e.watch, e.out = w, out
+	e.mu.Unlock()
+	defer func() {
+		e.mu.Lock()
+		if e.watch == w {
+			e.watch, e.out = nil, nil
+		}
+		e.mu.Unlock()
+	}()
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() { defer wg.Done(); w.Run(ctx) }()
+	go func() { defer wg.Done(); e.pushLoop(ctx, out, end) }()
+	defer wg.Wait()
+	defer end() // stop the watcher and the pusher when polling stops
+
 	e.report(ctx, StateSyncing, nil)
 	cursor, ok := e.loadHistory(ctx)
 	if !ok {
 		return
 	}
+	e.pollLoop(ctx, cursor)
+}
 
+// pushLoop sends queued copies one at a time. Network and server errors are
+// retried with backoff (pushing is idempotent: the server dedupes by
+// content); a rejected request (4xx) is dropped.
+func (e *Engine) pushLoop(ctx context.Context, out *outbox, end context.CancelFunc) {
+	backoff := e.opt.PushBackoffMin
+	for {
+		text, ok := out.peek(ctx)
+		if !ok {
+			return
+		}
+		rctx, cancel := context.WithTimeout(ctx, e.opt.RequestTimeout)
+		clip, err := e.api.Push(rctx, text)
+		cancel()
+		switch {
+		case ctx.Err() != nil:
+			return
+		case err == nil:
+			out.pop(text)
+			backoff = e.opt.PushBackoffMin
+			log.Printf("syncer: pushed clip %s (%d bytes)", clip.ID, len(text))
+			e.apply(ctx, func() {
+				e.hist.Upsert(*clip)
+				e.noteSeq(clip.Seq)
+			})
+		case errors.Is(err, clipsapi.ErrSessionEnded):
+			e.report(ctx, StateSignedOut, nil)
+			end()
+			return
+		case clipsapi.IsClientError(err):
+			out.pop(text)
+			log.Printf("syncer: server rejected a clip (%d bytes), dropped: %v", len(text), err)
+		default:
+			log.Printf("syncer: push failed (%d bytes), retrying in %s: %v", len(text), backoff, err)
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(e.jitter(backoff)):
+			}
+			backoff = min(backoff*2, e.opt.PushBackoffMax)
+		}
+	}
+}
+
+func (e *Engine) pollLoop(ctx context.Context, cursor int64) {
 	delay := e.opt.PollInterval
 	backoff := e.opt.BackoffMin
 	timer := time.NewTimer(delay)
@@ -203,6 +361,11 @@ func (e *Engine) run(ctx context.Context) {
 			}
 		}
 
+		if e.Paused() {
+			timer.Reset(e.opt.PollInterval)
+			continue
+		}
+
 		// One round at a time: the timer is only re-armed after the round,
 		// so ticks during a slow round are skipped, not queued.
 		next, err := e.round(ctx, cursor)
@@ -219,6 +382,7 @@ func (e *Engine) run(ctx context.Context) {
 			backoff = min(backoff*2, e.opt.BackoffMax)
 		default:
 			cursor = next
+			e.apply(ctx, e.applyNewestRemote)
 			now := time.Now()
 			e.report(ctx, StateSynced, &now)
 			delay = e.opt.PollInterval
@@ -244,7 +408,15 @@ func (e *Engine) loadHistory(ctx context.Context) (cursor int64, ok bool) {
 			e.report(ctx, StateSignedOut, nil)
 			return 0, false
 		case err == nil:
-			if !e.apply(ctx, func() { e.hist.Replace(resp.Clips) }) {
+			if !e.apply(ctx, func() {
+				e.hist.Replace(resp.Clips)
+				// What was already there is history, not news: only clips
+				// that arrive from now on may be written to the clipboard.
+				e.noteSeq(resp.Cursor)
+				for _, c := range resp.Clips {
+					e.noteSeq(c.Seq)
+				}
+			}) {
 				return 0, false
 			}
 			now := time.Now()
@@ -308,6 +480,41 @@ func (e *Engine) applyChanges(clips []protocol.Clip) {
 	}
 }
 
+// applyNewestRemote writes the newest clip to the clipboard when the
+// applyRemote setting is on, it came from another device, it is new since
+// the last check, and the clipboard doesn't already hold that text.
+// Runs under applyMu.
+func (e *Engine) applyNewestRemote() {
+	clips := e.hist.List()
+	if len(clips) == 0 {
+		return
+	}
+	top := clips[0]
+
+	e.mu.Lock()
+	isNew := top.Seq > e.remoteSeq
+	e.remoteSeq = max(e.remoteSeq, top.Seq)
+	on := e.applyRemote && !e.paused
+	e.mu.Unlock()
+
+	if !on || !isNew || top.DeviceID == e.myDevice() {
+		return
+	}
+	if cur, ok := e.cb.Text(); ok && watcher.Hash(cur) == top.Hash {
+		return // already there
+	}
+	if e.WriteClipboard(top.Content) {
+		log.Printf("syncer: applied clip %s from device %s to the clipboard", top.ID, top.DeviceID)
+	}
+}
+
+// noteSeq records seq as seen for applyRemote (our own pushes, history).
+func (e *Engine) noteSeq(seq int64) {
+	e.mu.Lock()
+	e.remoteSeq = max(e.remoteSeq, seq)
+	e.mu.Unlock()
+}
+
 // apply runs fn only if the run is still current; false if it was stopped.
 func (e *Engine) apply(ctx context.Context, fn func()) bool {
 	e.applyMu.Lock()
@@ -331,16 +538,25 @@ func (e *Engine) report(ctx context.Context, st State, lastSync *time.Time) {
 
 func (e *Engine) setState(st State, lastSync *time.Time) {
 	e.mu.Lock()
-	changed := e.status.State != st
-	e.status.State = st
+	e.base = st
 	if lastSync != nil {
 		t := *lastSync
-		e.status.LastSync = &t
+		e.lastSync = &t
 	}
-	status, cb := e.status, e.onStatus
+	e.mu.Unlock()
+	e.publish()
+}
+
+// publish notifies OnStatus if the visible state changed.
+func (e *Engine) publish() {
+	e.mu.Lock()
+	st := e.statusLocked()
+	changed := st.State != e.published
+	e.published = st.State
+	cb := e.onStatus
 	e.mu.Unlock()
 	if changed && cb != nil {
-		cb(status)
+		cb(st)
 	}
 }
 

@@ -19,6 +19,14 @@ type Settings struct {
 	// Email is the last account used: it prefills the sign-in form.
 	Email string `json:"email"`
 	Name  string `json:"name"`
+
+	// Hotkey opens the clipboard popup, e.g. "CmdOrCtrl+Shift+V"; empty
+	// means the default.
+	Hotkey string `json:"hotkey,omitempty"`
+	// ApplyRemote writes clips from other devices to this clipboard as they arrive.
+	ApplyRemote bool `json:"applyRemote"`
+	// Paused stops syncing in both directions.
+	Paused bool `json:"paused"`
 }
 
 type Store struct {

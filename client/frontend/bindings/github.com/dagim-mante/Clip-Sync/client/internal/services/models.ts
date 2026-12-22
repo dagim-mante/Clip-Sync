@@ -101,6 +101,30 @@ export interface RegisterInput {
     "password": string;
 }
 
+/**
+ * SettingsResult is the answer to every change: the settings as they now are.
+ */
+export interface SettingsResult {
+    "ok": boolean;
+    "message"?: string;
+    "settings": SettingsView;
+}
+
+/**
+ * SettingsView is what the settings screen shows.
+ */
+export interface SettingsView {
+    "hotkey": string;
+
+    /**
+     * why the shortcut isn't active
+     */
+    "hotkeyError"?: string;
+    "defaultHotkey": string;
+    "applyRemote": boolean;
+    "paused": boolean;
+}
+
 export interface UpdateDeviceInput {
     "id": string;
     "name": string;

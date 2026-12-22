@@ -132,6 +132,9 @@ export default function PopupPage() {
         />
       </header>
 
+      {!signedOut && engine === EngineState.StatePaused && (
+        <p className="popup__notice">Sync is paused. Turn it back on in ClipSync’s settings.</p>
+      )}
       {!signedOut && (status.state === State.StateOffline || engine === EngineState.StateOffline) && (
         <p className="popup__notice">Offline. Showing what’s already here; retrying in the background.</p>
       )}
