@@ -3,15 +3,17 @@ package main
 import (
 	"context"
 	"embed"
-
 	"log"
+	"sync/atomic"
 
 	"github.com/dagim-mante/Clip-Sync/client/internal/api"
 	"github.com/dagim-mante/Clip-Sync/client/internal/config"
 	"github.com/dagim-mante/Clip-Sync/client/internal/secrets"
 	"github.com/dagim-mante/Clip-Sync/client/internal/services"
 	"github.com/dagim-mante/Clip-Sync/client/internal/session"
+	"github.com/dagim-mante/Clip-Sync/client/internal/tray"
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 // Wails uses Go's `embed` package to embed the frontend files into the binary.
@@ -52,7 +54,9 @@ func run() error {
 	}
 	sess := session.New(settings, secrets.Keyring{}, client)
 
-	// 3. the app: services are the Go objects the frontend can call
+	// 3. the app: a background (tray) app. Closing every window does not quit;
+	// only the tray's Quit does. A second launch shows the running instance.
+	var sh *shell
 	app := application.New(application.Options{
 		Name:        "ClipSync",
 		Description: "Your clipboard, on every computer you use.",
@@ -63,25 +67,44 @@ func run() error {
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
 		},
-		Mac: application.MacOptions{
-			ApplicationShouldTerminateAfterLastWindowClosed: true,
+		SingleInstance: &application.SingleInstanceOptions{
+			UniqueID: "com.clipsync.app",
+			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
+				if sh != nil {
+					sh.showMain()
+				}
+			},
 		},
+		Mac: application.MacOptions{
+			ApplicationShouldTerminateAfterLastWindowClosed: false,
+			ActivationPolicy: application.ActivationPolicyAccessory,
+		},
+		Windows: application.WindowsOptions{DisableQuitOnLastWindowClosed: true},
+		Linux:   application.LinuxOptions{DisableQuitOnLastWindowClosed: true},
 	})
 
-	// 4. tell every window when the session changes (payload: session.Status)
+	// 4. windows (hidden), tray and hotkey
+	sh = newShell(app, sess)
+	tray.New(app, tray.Actions{
+		ShowClipboard: sh.showPopup,
+		OpenMain:      sh.showMain,
+		Quit:          app.Quit,
+	})
+	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+		_ = sh.registerHotkey(DefaultHotkey) // failure is logged; the tray still works
+	})
+
+	// 5. tell every window when the session changes (payload: session.Status).
+	// The first time the session settles signed out, open the main window so
+	// a new user sees the sign-in screen instead of only a tray icon.
+	var settled atomic.Bool
 	sess.OnChange(func(st session.Status) {
 		app.Event.Emit("auth:changed", st)
-	})
-
-	// 5. the main window
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:            "ClipSync",
-		Width:            1000,
-		Height:           640,
-		MinWidth:         760,
-		MinHeight:        560,
-		BackgroundColour: application.NewRGB(250, 250, 250),
-		URL:              "/",
+		if st.State != session.StateRestoring && settled.CompareAndSwap(false, true) {
+			if st.State == session.StateLoggedOut {
+				sh.showMain()
+			}
+		}
 	})
 
 	// 6. restore the previous session and keep it fresh in the background, then run the app
