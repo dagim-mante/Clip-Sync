@@ -8,7 +8,7 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Create } from "@wailsio/runtime";
+import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wailsio/runtime";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -18,10 +18,5 @@ import * as $models from "./models.js";
  * List returns the account's devices, the current one marked.
  */
 export function List(): $CancellablePromise<$models.DevicesResult> {
-    return $Call.ByID(934792912).then(($result: any) => {
-        return $$createType0($result);
-    });
+    return $Call.ByID(934792912);
 }
-
-// Private type creation functions
-const $$createType0 = $models.DevicesResult.createFrom;

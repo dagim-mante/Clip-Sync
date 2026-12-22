@@ -1,0 +1,25 @@
+/* Sign-in and sign-up screens: one quiet column, no card. */
+.auth {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 32px;
+}
+
+.auth__panel {
+  width: 100%;
+  max-width: 360px;
+  margin: auto;
+  padding: 32px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.auth__header { display: flex; flex-direction: column; gap: 6px; }
+.auth__title { font-size: 26px; font-weight: 650; letter-spacing: -0.025em; line-height: 1.2; }
+.auth__subtitle { color: var(--text-muted); }
+.auth__footer { color: var(--text-muted); }
+
+.form { display: flex; flex-direction: column; gap: 16px; }
+.form .btn { margin-top: 8px; }

@@ -3,7 +3,7 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Create } from "@wailsio/runtime";
+import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wailsio/runtime";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -14,35 +14,23 @@ import * as session$0 from "../session/models.js";
 import * as $models from "./models.js";
 
 export function Login($in: $models.LoginInput): $CancellablePromise<$models.AuthResult> {
-    return $Call.ByID(2754051486, $in).then(($result: any) => {
-        return $$createType0($result);
-    });
+    return $Call.ByID(2754051486, $in);
 }
 
 /**
  * Logout signs out. It always succeeds locally; revoking on the server is best effort.
  */
 export function Logout(): $CancellablePromise<$models.AuthResult> {
-    return $Call.ByID(1767632735).then(($result: any) => {
-        return $$createType0($result);
-    });
+    return $Call.ByID(1767632735);
 }
 
 export function Register($in: $models.RegisterInput): $CancellablePromise<$models.AuthResult> {
-    return $Call.ByID(419911284, $in).then(($result: any) => {
-        return $$createType0($result);
-    });
+    return $Call.ByID(419911284, $in);
 }
 
 /**
  * Status returns the current sessions state
  */
 export function Status(): $CancellablePromise<session$0.Status> {
-    return $Call.ByID(103458747).then(($result: any) => {
-        return $$createType1($result);
-    });
+    return $Call.ByID(103458747);
 }
-
-// Private type creation functions
-const $$createType0 = $models.AuthResult.createFrom;
-const $$createType1 = session$0.Status.createFrom;

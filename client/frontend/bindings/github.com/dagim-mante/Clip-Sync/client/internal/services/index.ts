@@ -8,7 +8,7 @@ export {
     DevicesService
 };
 
-export {
+export type {
     AuthResult,
     DevicesResult,
     LoginInput,

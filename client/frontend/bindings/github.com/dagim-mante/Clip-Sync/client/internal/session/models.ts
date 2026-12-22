@@ -3,10 +3,6 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import { Create as $Create } from "@wailsio/runtime";
-
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
 import * as protocol$0 from "../../../shared/protocol/models.js";
 
 export enum State {
@@ -40,7 +36,7 @@ export enum State {
 /**
  * Status is what the UI needs to know. It is sent to the frontend as JSON.
  */
-export class Status {
+export interface Status {
     "state": State;
     "user": protocol$0.User | null;
     "lastEmail": string;
@@ -50,35 +46,4 @@ export class Status {
      * empty otherwise. Cleared on the next sign-in.
      */
     "reason"?: string;
-
-    /** Creates a new Status instance. */
-    constructor($$source: Partial<Status> = {}) {
-        if (!("state" in $$source)) {
-            this["state"] = State.$zero;
-        }
-        if (!("user" in $$source)) {
-            this["user"] = null;
-        }
-        if (!("lastEmail" in $$source)) {
-            this["lastEmail"] = "";
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new Status instance from a string or object.
-     */
-    static createFrom($$source: any = {}): Status {
-        const $$createField1_0 = $$createType1;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("user" in $$parsedSource) {
-            $$parsedSource["user"] = $$createField1_0($$parsedSource["user"]);
-        }
-        return new Status($$parsedSource as Partial<Status>);
-    }
 }
-
-// Private type creation functions
-const $$createType0 = protocol$0.User.createFrom;
-const $$createType1 = $Create.Nullable($$createType0);

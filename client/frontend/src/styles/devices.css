@@ -1,0 +1,33 @@
+.device-list { display: flex; flex-direction: column; }
+
+.device {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 0;
+}
+.device + .device { box-shadow: 0 -1px 0 var(--line); }
+
+.device__main { display: flex; align-items: center; gap: 10px; }
+.device__name { font-size: 15px; font-weight: 550; }
+
+.device__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.device--skeleton { gap: 8px; }
+.skeleton {
+  display: block;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--subtle);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+.skeleton--title { width: 180px; height: 14px; }
+.skeleton--meta { width: 260px; }
+
+@keyframes pulse { 50% { opacity: 0.5; } }

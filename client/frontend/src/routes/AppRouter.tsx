@@ -1,18 +1,29 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router"
-import LoginPage from "../pages/LoginPage"
-import RegisterPage from "../pages/RegisterPage"
+import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { ToastProvider } from "../context/ToastContext";
+import { SessionProvider } from "../context/SessionContext";
+import ProtectedRoute from "./ProtectedRoute";
+import PublicOnlyRoute from "./PublicOnlyRoute";
+import LoginPage from "../pages/Login";
+import RegisterPage from "../pages/Register";
+import DevicesPage from "../pages/Devices";
 
-const AppRouter = () => {
+export default function AppRouter() {
   return (
-    <BrowserRouter>
-        <Routes>
-            <Route path="/" element={<Navigate to={"/login"} replace/>}/>
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
-            <Route path="*" element={<Navigate to="/login" replace />} />
-        </Routes>
-    </BrowserRouter>
-  )
+    <ToastProvider>
+      <SessionProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route element={<PublicOnlyRoute />}>
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
+            </Route>
+            <Route element={<ProtectedRoute />}>
+              <Route path="/devices" element={<DevicesPage />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/devices" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </SessionProvider>
+    </ToastProvider>
+  );
 }
-
-export default AppRouter

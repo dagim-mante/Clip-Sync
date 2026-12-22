@@ -80,7 +80,7 @@ func run() error {
 		Height:           640,
 		MinWidth:         760,
 		MinHeight:        560,
-		BackgroundColour: application.NewRGB(244, 246, 243),
+		BackgroundColour: application.NewRGB(250, 250, 250),
 		URL:              "/",
 	})
 
