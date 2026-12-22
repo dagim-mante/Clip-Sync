@@ -25,7 +25,10 @@ Build a release with `wails3 build`; the binary lands in `client/bin/`.
 
 ## Using it
 
-- **Tray icon:** click to open the clipboard popup. The menu has *Show clipboard*,
+- **Tray icon:** click to open the clipboard popup (or the sign-in window when
+  signed out). The menu shows the sync status (*Synced just now*, *Syncing…*,
+  *Offline, retrying*, *Paused*, *Signed out*; the tooltip says the same),
+  then *Show clipboard* (*Sign in…* when signed out), *Pause sync*,
   *Open ClipSync…* (sign-in, devices, settings) and *Quit ClipSync*. Closing a
   window only hides it; *Quit* is the only way to exit.
 - **Shortcut:** `Ctrl+Shift+V` (`⌘⇧V` on macOS) opens or closes the popup from
@@ -35,9 +38,9 @@ Build a release with `wails3 build`; the binary lands in `client/bin/`.
 - **Popup:** type to search, `↑`/`↓` to select, `Enter` (or click) to copy the
   clip to the clipboard, `Shift+Del` (or ×) to delete it on every device,
   `Esc` to close. It does not paste for you.
-- **Settings:** the shortcut, *Pause sync*, and *Put clips from other devices
-  on this clipboard* (off by default: new clips from other devices then only
-  appear in the popup).
+- **Settings:** the shortcut, *Pause sync* (the same switch as in the tray), and
+  *Put clips from other devices on this clipboard* (off by default: new clips
+  from other devices then only appear in the popup).
 
 Only one copy of the app runs at a time; launching it again shows the
 running one.
@@ -55,7 +58,7 @@ running one.
 - Every 2 s (and whenever the popup opens) the client asks the server for
   changes since its cursor, re-reading the last 20 sequence numbers to catch
   late commits. Deletions from other devices are applied. Errors back off
-  2 s → 30 s and the popup shows *offline*.
+  2 s → 30 s and the tray and popup show *offline*.
 - While paused, nothing is uploaded or downloaded; copies made during the
   pause are not uploaded afterwards.
 - If the server rejects the session (device removed, token invalid) the app

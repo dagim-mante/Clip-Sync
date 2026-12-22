@@ -1,11 +1,16 @@
-// Package tray builds the system tray icon and its menu. It is one of the few
-// Wails-aware packages (with services and main); it only wires clicks to the
-// actions it is given and holds no logic of its own.
+// Package tray builds the system tray icon and its menu and keeps them in
+// step with the session and the sync engine. It is one of the few
+// Wails-aware packages (with services and main); it holds no sync logic.
 package tray
 
 import (
+	"context"
 	_ "embed"
+	"sync"
+	"time"
 
+	"github.com/dagim-mante/Clip-Sync/client/internal/session"
+	"github.com/dagim-mante/Clip-Sync/client/internal/syncer"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -23,33 +28,132 @@ var (
 	iconTemplate []byte
 )
 
-// Actions are what the tray triggers. Each runs on its own goroutine or the
-// UI thread depending on the platform: they must be safe to call from either.
+// refreshEvery re-renders "Synced 3 min ago" while nothing else changes.
+const refreshEvery = 30 * time.Second
+
+// Actions are what the tray triggers. They are called on their own goroutine.
 type Actions struct {
-	ShowClipboard func() // left click and "Show clipboard"
-	OpenMain      func() // "Open ClipSync…"
+	ShowClipboard func()            // left click and "Show clipboard" (shows sign-in when signed out)
+	OpenMain      func()            // "Open ClipSync…"
+	SetPaused     func(paused bool) // "Pause sync" checkbox
 	Quit          func()
 }
 
 type Tray struct {
-	tray *application.SystemTray
+	tray   *application.SystemTray
+	status *application.MenuItem
+	show   *application.MenuItem
+	pause  *application.MenuItem
+
+	mu       sync.Mutex
+	started  bool // native menu calls are only possible once the app runs
+	sess     session.State
+	engine   syncer.Status
+	paused   bool
+	lastText string
 }
 
 // New creates the tray icon and menu. Call it before app.Run; Wails shows it
 // when the application starts.
 func New(app *application.App, act Actions) *Tray {
+	t := &Tray{sess: session.StateRestoring, engine: syncer.Status{State: syncer.StateSignedOut}}
+
 	menu := app.NewMenu()
-	menu.Add("Show clipboard").OnClick(func(*application.Context) { act.ShowClipboard() })
+	t.status = menu.Add("Starting…").SetEnabled(false)
+	menu.AddSeparator()
+	t.show = menu.Add("Show clipboard").OnClick(func(*application.Context) { act.ShowClipboard() })
+	t.pause = menu.AddCheckbox("Pause sync", false).OnClick(func(ctx *application.Context) {
+		// Wails has already toggled the box; ClickedMenuItem has the new value.
+		act.SetPaused(ctx.ClickedMenuItem().Checked())
+	})
 	menu.Add("Open ClipSync…").OnClick(func(*application.Context) { act.OpenMain() })
 	menu.AddSeparator()
 	menu.Add("Quit ClipSync").OnClick(func(*application.Context) { act.Quit() })
 
-	t := app.SystemTray.New().
+	t.tray = app.SystemTray.New().
 		SetIcon(iconLight).
 		SetDarkModeIcon(iconDark).
 		SetTemplateIcon(iconTemplate).
 		SetMenu(menu).
 		OnClick(act.ShowClipboard)
-	t.SetTooltip("ClipSync")
-	return &Tray{tray: t}
+	t.tray.SetTooltip("ClipSync")
+	return t
+}
+
+// Started must be called once the application is running (ApplicationStarted):
+// until then the tray only records state. It draws the current state and keeps
+// "Synced N min ago" fresh until ctx ends.
+func (t *Tray) Started(ctx context.Context) {
+	t.mu.Lock()
+	t.started = true
+	t.mu.Unlock()
+	t.render()
+	go t.run(ctx)
+}
+
+// SetSession follows sign-in: the status line and "Show clipboard" / "Sign in…".
+func (t *Tray) SetSession(st session.State) {
+	t.mu.Lock()
+	t.sess = st
+	t.mu.Unlock()
+	t.render()
+}
+
+// SetEngineStatus follows the sync engine.
+func (t *Tray) SetEngineStatus(st syncer.Status) {
+	t.mu.Lock()
+	t.engine = st
+	t.mu.Unlock()
+	t.render()
+}
+
+// SetPaused ticks or unticks "Pause sync" (e.g. it changed in Settings).
+func (t *Tray) SetPaused(p bool) {
+	t.mu.Lock()
+	t.paused = p
+	t.mu.Unlock()
+	t.render()
+}
+
+func (t *Tray) run(ctx context.Context) {
+	tick := time.NewTicker(refreshEvery)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+			t.render()
+		}
+	}
+}
+
+func (t *Tray) render() {
+	t.mu.Lock()
+	if !t.started {
+		t.mu.Unlock()
+		return
+	}
+	text := statusText(t.sess, t.engine, time.Now())
+	signedIn := t.sess != session.StateLoggedOut && t.sess != session.StateRestoring
+	paused := t.paused
+	changed := text != t.lastText
+	t.lastText = text
+	t.mu.Unlock()
+
+	showLabel := "Show clipboard"
+	if !signedIn {
+		showLabel = "Sign in…"
+	}
+	// Native menu calls belong on the UI thread. Never wait for it here: the
+	// callers may be holding up work the UI thread is waiting on (shutdown).
+	application.InvokeAsync(func() {
+		t.status.SetLabel(text)
+		t.show.SetLabel(showLabel)
+		t.pause.SetChecked(paused)
+		t.pause.SetEnabled(signedIn)
+		if changed {
+			t.tray.SetTooltip("ClipSync: " + text) // runs inline on the UI thread
+		}
+	})
 }

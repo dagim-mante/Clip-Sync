@@ -106,8 +106,10 @@ type Engine struct {
 	done     chan struct{}
 	lastDone chan struct{} // the most recent run's done, kept after Stop
 
-	// applyMu makes "is this run still current?" and "write to history or
-	// clipboard" atomic, so nothing is written after Stop returns.
+	// applyMu makes "is this run still current?" and "write to history"
+	// atomic, so nothing is written to the history after Stop returns.
+	// No callback that may wait for the UI thread runs while it is held:
+	// Stop is called from the UI thread at shutdown.
 	applyMu sync.Mutex
 
 	mu          sync.Mutex
@@ -139,8 +141,8 @@ func New(api ClipsAPI, hist *history.Store, cb Clipboard, myDevice func() string
 }
 
 // OnStatus sets the function called when the State changes (not on every
-// successful round: LastSync alone does not notify). It may run while the
-// engine holds an internal lock: it must not call Stop.
+// successful round: LastSync alone does not notify). It runs on the engine's
+// goroutines with no engine lock held.
 func (e *Engine) OnStatus(fn func(Status)) {
 	e.mu.Lock()
 	e.onStatus = fn
@@ -238,8 +240,8 @@ func (e *Engine) Start(ctx context.Context) {
 
 // Stop ends the current run and returns a channel closed once all of its
 // goroutines have exited. It never blocks, so it is safe to call from a
-// session callback that the engine itself triggered. After Stop returns
-// nothing more is written to the history or the clipboard.
+// session callback that the engine itself triggered, and from the UI thread.
+// After Stop returns nothing more is written to the history.
 func (e *Engine) Stop() <-chan struct{} {
 	e.runMu.Lock()
 	cancel, done := e.cancel, e.done
@@ -382,7 +384,7 @@ func (e *Engine) pollLoop(ctx context.Context, cursor int64) {
 			backoff = min(backoff*2, e.opt.BackoffMax)
 		default:
 			cursor = next
-			e.apply(ctx, e.applyNewestRemote)
+			e.applyNewestRemote(ctx)
 			now := time.Now()
 			e.report(ctx, StateSynced, &now)
 			delay = e.opt.PollInterval
@@ -483,8 +485,8 @@ func (e *Engine) applyChanges(clips []protocol.Clip) {
 // applyNewestRemote writes the newest clip to the clipboard when the
 // applyRemote setting is on, it came from another device, it is new since
 // the last check, and the clipboard doesn't already hold that text.
-// Runs under applyMu.
-func (e *Engine) applyNewestRemote() {
+// The clipboard calls wait for the UI thread, so they run without applyMu.
+func (e *Engine) applyNewestRemote(ctx context.Context) {
 	clips := e.hist.List()
 	if len(clips) == 0 {
 		return
@@ -497,13 +499,13 @@ func (e *Engine) applyNewestRemote() {
 	on := e.applyRemote && !e.paused
 	e.mu.Unlock()
 
-	if !on || !isNew || top.DeviceID == e.myDevice() {
+	if !on || !isNew || top.DeviceID == e.myDevice() || ctx.Err() != nil {
 		return
 	}
 	if cur, ok := e.cb.Text(); ok && watcher.Hash(cur) == top.Hash {
 		return // already there
 	}
-	if e.WriteClipboard(top.Content) {
+	if ctx.Err() == nil && e.WriteClipboard(top.Content) {
 		log.Printf("syncer: applied clip %s from device %s to the clipboard", top.ID, top.DeviceID)
 	}
 }
@@ -530,13 +532,22 @@ func (e *Engine) apply(ctx context.Context, fn func()) bool {
 // (Stop has already reported signed_out; a late report must not undo it).
 func (e *Engine) report(ctx context.Context, st State, lastSync *time.Time) {
 	e.applyMu.Lock()
-	defer e.applyMu.Unlock()
-	if ctx.Err() == nil {
-		e.setState(st, lastSync)
+	current := ctx.Err() == nil
+	if current {
+		e.setBase(st, lastSync)
+	}
+	e.applyMu.Unlock()
+	if current {
+		e.publish() // outside applyMu: the callback may wait for the UI thread
 	}
 }
 
 func (e *Engine) setState(st State, lastSync *time.Time) {
+	e.setBase(st, lastSync)
+	e.publish()
+}
+
+func (e *Engine) setBase(st State, lastSync *time.Time) {
 	e.mu.Lock()
 	e.base = st
 	if lastSync != nil {
@@ -544,10 +555,10 @@ func (e *Engine) setState(st State, lastSync *time.Time) {
 		e.lastSync = &t
 	}
 	e.mu.Unlock()
-	e.publish()
 }
 
-// publish notifies OnStatus if the visible state changed.
+// publish notifies OnStatus if the visible state changed. It always reports
+// the current state, so a late call can't bring back an outdated one.
 func (e *Engine) publish() {
 	e.mu.Lock()
 	st := e.statusLocked()

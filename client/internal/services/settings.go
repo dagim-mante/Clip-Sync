@@ -15,13 +15,15 @@ type SyncSettings interface {
 
 // SettingsService reads and changes the app settings (bound to JS).
 type SettingsService struct {
-	cfg     *config.Store
-	hotkeys *Hotkeys
-	engine  SyncSettings
+	cfg      *config.Store
+	hotkeys  *Hotkeys
+	engine   SyncSettings
+	onChange func(SettingsView) // after every change, whoever made it (tray or screen)
 }
 
-func NewSettingsService(cfg *config.Store, hotkeys *Hotkeys, engine SyncSettings) *SettingsService {
-	return &SettingsService{cfg: cfg, hotkeys: hotkeys, engine: engine}
+// NewSettingsService: onChange may be nil.
+func NewSettingsService(cfg *config.Store, hotkeys *Hotkeys, engine SyncSettings, onChange func(SettingsView)) *SettingsService {
+	return &SettingsService{cfg: cfg, hotkeys: hotkeys, engine: engine, onChange: onChange}
 }
 
 // SettingsView is what the settings screen shows.
@@ -81,11 +83,16 @@ func (ss *SettingsService) SetPaused(paused bool) SettingsResult {
 }
 
 func (ss *SettingsService) save(fn func(*config.Settings)) SettingsResult {
+	r := SettingsResult{OK: true}
 	if err := ss.cfg.Update(fn); err != nil {
 		log.Printf("settings: saving: %v", err)
-		return SettingsResult{OK: true, Message: "Changed for now, but it couldn’t be saved for next time.", Settings: ss.Get()}
+		r.Message = "Changed for now, but it couldn’t be saved for next time."
 	}
-	return SettingsResult{OK: true, Settings: ss.Get()}
+	r.Settings = ss.Get()
+	if ss.onChange != nil {
+		ss.onChange(r.Settings)
+	}
+	return r
 }
 
 // HotkeyFromSettings is the accelerator to register at startup.

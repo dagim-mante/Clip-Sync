@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { SettingsService, type SettingsResult, type SettingsView } from "../../api/settings";
+import { Events } from "@wailsio/runtime";
+import { SettingsService, SETTINGS_CHANGED, type SettingsResult, type SettingsView } from "../../api/settings";
 import { useToast } from "../../context/ToastContext";
 import AppHeader from "../../components/AppHeader";
 import Alert from "../../components/Alert";
@@ -15,6 +16,8 @@ export default function SettingsPage() {
     SettingsService.Get()
       .then(setSettings)
       .catch((err) => console.error("settings:", err));
+    // Changes made elsewhere (the tray's "Pause sync") show up here too.
+    return Events.On(SETTINGS_CHANGED, (ev) => setSettings(ev.data as SettingsView));
   }, []);
 
   const change = useCallback(

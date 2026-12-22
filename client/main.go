@@ -5,7 +5,6 @@ import (
 	"embed"
 	"log"
 	"sync/atomic"
-	"time"
 
 	"github.com/dagim-mante/Clip-Sync/client/internal/api"
 	"github.com/dagim-mante/Clip-Sync/client/internal/clipsapi"
@@ -33,6 +32,7 @@ const (
 	eventAuthChanged  = "auth:changed"  // payload: session.Status
 	eventClipsUpdated = "clips:updated" // no payload: call ClipService.List again
 	eventEngineStatus = "engine:status" // payload: syncer.Status
+	eventSettings     = "settings:changed" // payload: services.SettingsView
 )
 
 func main() {
@@ -70,14 +70,20 @@ func run() error {
 
 	// 3. the app: a background (tray) app. Closing every window does not quit;
 	// only the tray's Quit does. A second launch shows the running instance.
-	var sh *shell
-	var app *application.App
+	// History changes are announced from their own goroutine, coalesced:
+	// the store calls back while the engine holds its lock, and delivering
+	// an event to a window waits for the UI thread.
+	clipsChanged := make(chan struct{}, 1)
 	notifyClips := func() {
-		if app != nil {
-			app.Event.Emit(eventClipsUpdated, nil)
+		select {
+		case clipsChanged <- struct{}{}:
+		default: // an announcement is already pending
 		}
 	}
 	names := services.NewDeviceNames(sess, client, notifyClips)
+
+	var sh *shell
+	var app *application.App
 
 	app = application.New(application.Options{
 		Name:        "ClipSync",
@@ -123,30 +129,52 @@ func run() error {
 		Engine:      engine,
 		DeviceNames: names,
 	})))
-	app.RegisterService(application.NewService(services.NewSettingsService(settings, hotkeys, engine)))
-	tray.New(app, tray.Actions{
-		ShowClipboard: sh.showPopup,
+	var tr *tray.Tray
+	settingsSvc := services.NewSettingsService(settings, hotkeys, engine, func(v services.SettingsView) {
+		tr.SetPaused(v.Paused) // the tray and the settings screen stay in step
+		app.Event.Emit(eventSettings, v)
+	})
+	app.RegisterService(application.NewService(settingsSvc))
+	tr = tray.New(app, tray.Actions{
+		ShowClipboard: sh.showPopup, // shows the sign-in window when signed out
 		OpenMain:      sh.showMain,
+		SetPaused:     func(p bool) { settingsSvc.SetPaused(p) },
 		Quit:          app.Quit,
 	})
+	tr.SetPaused(prefs.Paused)
 	// Bound once the app runs: before that Wails only queues the shortcut and
 	// an OS rejection would not come back to us. A failure is logged and shown
 	// in Settings; the tray still works.
+	appCtx, stopApp := context.WithCancel(context.Background())
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		_ = hotkeys.Bind(services.HotkeyFromSettings(settings.Get()))
+		tr.Started(appCtx)
 	})
 
 	// 5. the frontend re-reads the history whenever it changes, and follows the engine
 	hist.OnChange(notifyClips)
-	engine.OnStatus(func(st syncer.Status) { app.Event.Emit(eventEngineStatus, st) })
+	go func() {
+		for {
+			select {
+			case <-appCtx.Done():
+				return
+			case <-clipsChanged:
+				app.Event.Emit(eventClipsUpdated, nil)
+			}
+		}
+	}()
+	engine.OnStatus(func(st syncer.Status) {
+		app.Event.Emit(eventEngineStatus, st)
+		tr.SetEngineStatus(st)
+	})
 
 	// 6. follow the session: sync while signed in, forget everything on sign-out.
 	// The first time the session settles signed out, open the main window so
 	// a new user sees the sign-in screen instead of only a tray icon.
-	appCtx, stopApp := context.WithCancel(context.Background())
 	var settled atomic.Bool
 	sess.OnChange(func(st session.Status) {
 		app.Event.Emit(eventAuthChanged, st)
+		tr.SetSession(st.State)
 		switch st.State {
 		case session.StateLoggedIn:
 			engine.Start(appCtx) // no-op if already running (e.g. back from offline)
@@ -162,13 +190,11 @@ func run() error {
 			}
 		}
 	})
+	// Shutdown tasks run on the UI thread: cancel the engine but don't wait
+	// for it there (its clipboard reads wait for the UI thread).
 	app.OnShutdown(func() {
 		stopApp()
-		select {
-		case <-engine.Stop():
-		case <-time.After(2 * time.Second):
-			log.Printf("sync engine did not stop in time")
-		}
+		engine.Stop()
 	})
 
 	// 7. restore the previous session and keep it fresh in the background, then run the app

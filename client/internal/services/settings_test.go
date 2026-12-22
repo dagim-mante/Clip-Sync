@@ -49,7 +49,7 @@ func newSettings(t *testing.T, b *fakeBinder) (*SettingsService, *config.Store, 
 	}
 	hk := NewHotkeys(b, func() {})
 	eng := &fakeSync{}
-	return NewSettingsService(cfg, hk, eng), cfg, hk, eng
+	return NewSettingsService(cfg, hk, eng, nil), cfg, hk, eng
 }
 
 func TestHotkeyChangeAndRollback(t *testing.T) {
