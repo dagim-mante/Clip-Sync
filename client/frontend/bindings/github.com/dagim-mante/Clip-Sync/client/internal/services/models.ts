@@ -23,6 +23,52 @@ export interface AuthResult {
 }
 
 /**
+ * ClipActionResult is the answer to Use and Delete.
+ */
+export interface ClipActionResult {
+    "ok": boolean;
+    "code"?: string;
+    "message"?: string;
+}
+
+export interface ClipList {
+    "clips": ClipView[] | null;
+
+    /**
+     * clips in history, before filtering
+     */
+    "total": number;
+}
+
+/**
+ * ClipView is one history entry as the popup shows it.
+ */
+export interface ClipView {
+    "id": string;
+
+    /**
+     * single line, at most previewRunes
+     */
+    "preview": string;
+
+    /**
+     * length of the full text in characters
+     */
+    "chars": number;
+
+    /**
+     * copied on this device
+     */
+    "mine": boolean;
+
+    /**
+     * label of the device it came from
+     */
+    "device": string;
+    "createdAt": string;
+}
+
+/**
  * DeviceResult is the answer to Revoke and Update. Fields holds validation
  * problems keyed by input field name ("name", "platform").
  */

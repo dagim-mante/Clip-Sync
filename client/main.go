@@ -8,6 +8,7 @@ import (
 
 	"github.com/dagim-mante/Clip-Sync/client/internal/api"
 	"github.com/dagim-mante/Clip-Sync/client/internal/config"
+	"github.com/dagim-mante/Clip-Sync/client/internal/history"
 	"github.com/dagim-mante/Clip-Sync/client/internal/secrets"
 	"github.com/dagim-mante/Clip-Sync/client/internal/services"
 	"github.com/dagim-mante/Clip-Sync/client/internal/session"
@@ -53,6 +54,7 @@ func run() error {
 		return err
 	}
 	sess := session.New(settings, secrets.Keyring{}, client)
+	hist := history.New(history.DefaultMax) // clip text lives in memory only
 
 	// 3. the app: a background (tray) app. Closing every window does not quit;
 	// only the tray's Quit does. A second launch shows the running instance.
@@ -83,8 +85,9 @@ func run() error {
 		Linux:   application.LinuxOptions{DisableQuitOnLastWindowClosed: true},
 	})
 
-	// 4. windows (hidden), tray and hotkey
+	// 4. windows (hidden), tray and hotkey; services that need them
 	sh = newShell(app, sess)
+	app.RegisterService(application.NewService(services.NewClipService(sess, hist, app.Clipboard, sh.hidePopup)))
 	tray.New(app, tray.Actions{
 		ShowClipboard: sh.showPopup,
 		OpenMain:      sh.showMain,
@@ -94,12 +97,19 @@ func run() error {
 		_ = sh.registerHotkey(DefaultHotkey) // failure is logged; the tray still works
 	})
 
-	// 5. tell every window when the session changes (payload: session.Status).
+	// 5. the popup re-reads the history whenever it changes
+	hist.OnChange(func() { app.Event.Emit("clips:updated", nil) })
+	seedDemoClips(hist, sess.DeviceID())
+
+	// 6. tell every window when the session changes (payload: session.Status).
 	// The first time the session settles signed out, open the main window so
 	// a new user sees the sign-in screen instead of only a tray icon.
 	var settled atomic.Bool
 	sess.OnChange(func(st session.Status) {
 		app.Event.Emit("auth:changed", st)
+		if st.State == session.StateLoggedOut {
+			hist.Clear() // another account may sign in next
+		}
 		if st.State != session.StateRestoring && settled.CompareAndSwap(false, true) {
 			if st.State == session.StateLoggedOut {
 				sh.showMain()
@@ -107,7 +117,7 @@ func run() error {
 		}
 	})
 
-	// 6. restore the previous session and keep it fresh in the background, then run the app
+	// 7. restore the previous session and keep it fresh in the background, then run the app
 	sess.Start(context.Background())
 	return app.Run()
 }
