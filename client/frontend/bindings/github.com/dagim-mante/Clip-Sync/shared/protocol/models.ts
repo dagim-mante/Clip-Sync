@@ -5,6 +5,51 @@
 // @ts-ignore: Unused imports
 import { Create as $Create } from "@wailsio/runtime";
 
+export class Device {
+    "id": string;
+    "user_id": string;
+    "name": string;
+    "platform": string;
+    "created_at": string;
+    "last_seen_at": string | null;
+    "current": boolean;
+
+    /** Creates a new Device instance. */
+    constructor($$source: Partial<Device> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("user_id" in $$source)) {
+            this["user_id"] = "";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("platform" in $$source)) {
+            this["platform"] = "";
+        }
+        if (!("created_at" in $$source)) {
+            this["created_at"] = "0001-01-01T00:00:00.000Z";
+        }
+        if (!("last_seen_at" in $$source)) {
+            this["last_seen_at"] = null;
+        }
+        if (!("current" in $$source)) {
+            this["current"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Device instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Device {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new Device($$parsedSource as Partial<Device>);
+    }
+}
+
 export class User {
     "id": string;
     "email": string;

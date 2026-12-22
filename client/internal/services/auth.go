@@ -54,6 +54,12 @@ func (as *AuthService) Login(ctx context.Context, in LoginInput) AuthResult {
 	return as.success()
 }
 
+// Logout signs out. It always succeeds locally; revoking on the server is best effort.
+func (as *AuthService) Logout(ctx context.Context) AuthResult {
+	as.sess.Logout(ctx)
+	return as.success()
+}
+
 func (as *AuthService) Register(ctx context.Context, in RegisterInput) AuthResult {
 	if err := as.sess.Register(ctx, in.ServerURL, in.Name, in.Email, in.Password); err != nil {
 		return as.failure(err)

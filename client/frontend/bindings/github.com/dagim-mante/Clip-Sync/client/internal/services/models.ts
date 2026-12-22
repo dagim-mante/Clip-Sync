@@ -8,6 +8,9 @@ import { Create as $Create } from "@wailsio/runtime";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as session$0 from "../session/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as protocol$0 from "../../../shared/protocol/models.js";
 
 /**
  * AuthResult is the answer to Login, Register and Logout. Expected failures
@@ -48,6 +51,41 @@ export class AuthResult {
             $$parsedSource["status"] = $$createField4_0($$parsedSource["status"]);
         }
         return new AuthResult($$parsedSource as Partial<AuthResult>);
+    }
+}
+
+/**
+ * DevicesResult follows the same shape as AuthResult: expected failures are
+ * data with a stable Code and a Message fit to show.
+ */
+export class DevicesResult {
+    "ok": boolean;
+    "code"?: string;
+    "message"?: string;
+    "devices": protocol$0.Device[];
+
+    /** Creates a new DevicesResult instance. */
+    constructor($$source: Partial<DevicesResult> = {}) {
+        if (!("ok" in $$source)) {
+            this["ok"] = false;
+        }
+        if (!("devices" in $$source)) {
+            this["devices"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DevicesResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DevicesResult {
+        const $$createField3_0 = $$createType3;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("devices" in $$parsedSource) {
+            $$parsedSource["devices"] = $$createField3_0($$parsedSource["devices"]);
+        }
+        return new DevicesResult($$parsedSource as Partial<DevicesResult>);
     }
 }
 
@@ -116,3 +154,5 @@ export class RegisterInput {
 // Private type creation functions
 const $$createType0 = $Create.Map($Create.Any, $Create.Any);
 const $$createType1 = session$0.Status.createFrom;
+const $$createType2 = protocol$0.Device.createFrom;
+const $$createType3 = $Create.Array($$createType2);

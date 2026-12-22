@@ -48,6 +48,9 @@ func run() error {
 		Description: "Your clipboard, on every computer you use.",
 		Services: []application.Service{
 			application.NewService(services.NewAuthService(sess)),
+			application.NewService(services.NewDevicesService(sess, func(baseURL string) services.DevicesAPI {
+				return api.New(baseURL)
+			})),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

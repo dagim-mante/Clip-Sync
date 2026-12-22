@@ -19,6 +19,15 @@ export function Login($in: $models.LoginInput): $CancellablePromise<$models.Auth
     });
 }
 
+/**
+ * Logout signs out. It always succeeds locally; revoking on the server is best effort.
+ */
+export function Logout(): $CancellablePromise<$models.AuthResult> {
+    return $Call.ByID(1767632735).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
 export function Register($in: $models.RegisterInput): $CancellablePromise<$models.AuthResult> {
     return $Call.ByID(419911284, $in).then(($result: any) => {
         return $$createType0($result);
