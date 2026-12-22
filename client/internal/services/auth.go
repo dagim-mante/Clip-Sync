@@ -43,8 +43,8 @@ type AuthResult struct {
 }
 
 // Status returns the current sessions state
-func (as *AuthService) Status() session.Session {
-	return as.Status()
+func (as *AuthService) Status() session.Status {
+	return as.sess.Status()
 }
 
 func (as *AuthService) Login(ctx context.Context, in LoginInput) AuthResult {

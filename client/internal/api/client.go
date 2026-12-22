@@ -94,7 +94,7 @@ func (c *Client) do(ctx context.Context, method, path string, in, out any) error
 	}
 
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-		if resp.Body != nil || len(data) == 0 {
+		if out == nil || len(data) == 0 {
 			return nil
 		}
 		if err := json.Unmarshal(data, out); err != nil {

@@ -3,6 +3,10 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import { Create as $Create } from "@wailsio/runtime";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as session$0 from "../session/models.js";
 
 /**
@@ -11,23 +15,104 @@ import * as session$0 from "../session/models.js";
  * they always carry a stable Code, a Message that is fit to show, and, for
  * form validation problems, the offending Fields keyed by JSON field name.
  */
-export interface AuthResult {
+export class AuthResult {
     "ok": boolean;
     "code"?: string;
     "message"?: string;
-    "fields"?: { [_ in string]?: string } | null;
+    "fields"?: { [_ in string]?: string };
     "status": session$0.Status;
+
+    /** Creates a new AuthResult instance. */
+    constructor($$source: Partial<AuthResult> = {}) {
+        if (!("ok" in $$source)) {
+            this["ok"] = false;
+        }
+        if (!("status" in $$source)) {
+            this["status"] = (new session$0.Status());
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new AuthResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): AuthResult {
+        const $$createField3_0 = $$createType0;
+        const $$createField4_0 = $$createType1;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("fields" in $$parsedSource) {
+            $$parsedSource["fields"] = $$createField3_0($$parsedSource["fields"]);
+        }
+        if ("status" in $$parsedSource) {
+            $$parsedSource["status"] = $$createField4_0($$parsedSource["status"]);
+        }
+        return new AuthResult($$parsedSource as Partial<AuthResult>);
+    }
 }
 
-export interface LoginInput {
+export class LoginInput {
     "serverUrl": string;
     "email": string;
     "password": string;
+
+    /** Creates a new LoginInput instance. */
+    constructor($$source: Partial<LoginInput> = {}) {
+        if (!("serverUrl" in $$source)) {
+            this["serverUrl"] = "";
+        }
+        if (!("email" in $$source)) {
+            this["email"] = "";
+        }
+        if (!("password" in $$source)) {
+            this["password"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new LoginInput instance from a string or object.
+     */
+    static createFrom($$source: any = {}): LoginInput {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new LoginInput($$parsedSource as Partial<LoginInput>);
+    }
 }
 
-export interface RegisterInput {
+export class RegisterInput {
     "serverUrl": string;
     "name": string;
     "email": string;
     "password": string;
+
+    /** Creates a new RegisterInput instance. */
+    constructor($$source: Partial<RegisterInput> = {}) {
+        if (!("serverUrl" in $$source)) {
+            this["serverUrl"] = "";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("email" in $$source)) {
+            this["email"] = "";
+        }
+        if (!("password" in $$source)) {
+            this["password"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new RegisterInput instance from a string or object.
+     */
+    static createFrom($$source: any = {}): RegisterInput {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new RegisterInput($$parsedSource as Partial<RegisterInput>);
+    }
 }
+
+// Private type creation functions
+const $$createType0 = $Create.Map($Create.Any, $Create.Any);
+const $$createType1 = session$0.Status.createFrom;

@@ -6,7 +6,7 @@ export {
     AuthService
 };
 
-export type {
+export {
     AuthResult,
     LoginInput,
     RegisterInput
