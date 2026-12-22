@@ -5,13 +5,16 @@ import (
 	"embed"
 	"log"
 	"sync/atomic"
+	"time"
 
 	"github.com/dagim-mante/Clip-Sync/client/internal/api"
+	"github.com/dagim-mante/Clip-Sync/client/internal/clipsapi"
 	"github.com/dagim-mante/Clip-Sync/client/internal/config"
 	"github.com/dagim-mante/Clip-Sync/client/internal/history"
 	"github.com/dagim-mante/Clip-Sync/client/internal/secrets"
 	"github.com/dagim-mante/Clip-Sync/client/internal/services"
 	"github.com/dagim-mante/Clip-Sync/client/internal/session"
+	"github.com/dagim-mante/Clip-Sync/client/internal/syncer"
 	"github.com/dagim-mante/Clip-Sync/client/internal/tray"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -24,6 +27,13 @@ import (
 
 //go:embed all:frontend/dist
 var assets embed.FS
+
+// Events sent to the frontend.
+const (
+	eventAuthChanged  = "auth:changed"  // payload: session.Status
+	eventClipsUpdated = "clips:updated" // no payload: call ClipService.List again
+	eventEngineStatus = "engine:status" // payload: syncer.Status
+)
 
 func main() {
 	if err := run(); err != nil {
@@ -44,7 +54,8 @@ func run() error {
 	}
 	client := api.New(serverURL)
 
-	// 2. settings (device id, last email) and the session on top of them
+	// 2. settings (device id, last email), the session, and the sync engine.
+	// Clip text lives in memory only (history), never on disk.
 	settingsPath, err := config.DefaultPath()
 	if err != nil {
 		return err
@@ -54,17 +65,27 @@ func run() error {
 		return err
 	}
 	sess := session.New(settings, secrets.Keyring{}, client)
-	hist := history.New(history.DefaultMax) // clip text lives in memory only
+	hist := history.New(history.DefaultMax)
+	clips := clipsapi.New(client, sess)
+	engine := syncer.New(clips, hist, syncer.Options{})
 
 	// 3. the app: a background (tray) app. Closing every window does not quit;
 	// only the tray's Quit does. A second launch shows the running instance.
 	var sh *shell
-	app := application.New(application.Options{
+	var app *application.App
+	notifyClips := func() {
+		if app != nil {
+			app.Event.Emit(eventClipsUpdated, nil)
+		}
+	}
+	names := services.NewDeviceNames(sess, client, notifyClips)
+
+	app = application.New(application.Options{
 		Name:        "ClipSync",
 		Description: "Your clipboard, on every computer you use.",
 		Services: []application.Service{
 			application.NewService(services.NewAuthService(sess)),
-			application.NewService(services.NewDevicesService(sess, client)),
+			application.NewService(services.NewDevicesService(sess, client, names)),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -86,8 +107,16 @@ func run() error {
 	})
 
 	// 4. windows (hidden), tray and hotkey; services that need them
-	sh = newShell(app, sess)
-	app.RegisterService(application.NewService(services.NewClipService(sess, hist, app.Clipboard, sh.hidePopup)))
+	sh = newShell(app, sess, engine)
+	app.RegisterService(application.NewService(services.NewClipService(services.ClipServiceDeps{
+		Session:     sess,
+		History:     hist,
+		Clipboard:   app.Clipboard,
+		HidePopup:   sh.hidePopup,
+		Clips:       clips,
+		Engine:      engine,
+		DeviceNames: names,
+	})))
 	tray.New(app, tray.Actions{
 		ShowClipboard: sh.showPopup,
 		OpenMain:      sh.showMain,
@@ -97,18 +126,25 @@ func run() error {
 		_ = sh.registerHotkey(DefaultHotkey) // failure is logged; the tray still works
 	})
 
-	// 5. the popup re-reads the history whenever it changes
-	hist.OnChange(func() { app.Event.Emit("clips:updated", nil) })
-	seedDemoClips(hist, sess.DeviceID())
+	// 5. the frontend re-reads the history whenever it changes, and follows the engine
+	hist.OnChange(notifyClips)
+	engine.OnStatus(func(st syncer.Status) { app.Event.Emit(eventEngineStatus, st) })
 
-	// 6. tell every window when the session changes (payload: session.Status).
+	// 6. follow the session: sync while signed in, forget everything on sign-out.
 	// The first time the session settles signed out, open the main window so
 	// a new user sees the sign-in screen instead of only a tray icon.
+	appCtx, stopApp := context.WithCancel(context.Background())
 	var settled atomic.Bool
 	sess.OnChange(func(st session.Status) {
-		app.Event.Emit("auth:changed", st)
-		if st.State == session.StateLoggedOut {
-			hist.Clear() // another account may sign in next
+		app.Event.Emit(eventAuthChanged, st)
+		switch st.State {
+		case session.StateLoggedIn:
+			engine.Start(appCtx) // no-op if already running (e.g. back from offline)
+		case session.StateLoggedOut:
+			engine.Stop() // never blocks: this may run on the engine's own goroutine
+			hist.Clear()  // after Stop nothing more is written to the history
+			names.Reset()
+			sh.hidePopup()
 		}
 		if st.State != session.StateRestoring && settled.CompareAndSwap(false, true) {
 			if st.State == session.StateLoggedOut {
@@ -116,8 +152,16 @@ func run() error {
 			}
 		}
 	})
+	app.OnShutdown(func() {
+		stopApp()
+		select {
+		case <-engine.Stop():
+		case <-time.After(2 * time.Second):
+			log.Printf("sync engine did not stop in time")
+		}
+	})
 
 	// 7. restore the previous session and keep it fresh in the background, then run the app
-	sess.Start(context.Background())
+	sess.Start(appCtx)
 	return app.Run()
 }

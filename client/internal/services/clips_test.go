@@ -1,9 +1,16 @@
 package services
 
 import (
+	"context"
+	"errors"
+	"net/http"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
+
+	"github.com/dagim-mante/Clip-Sync/client/internal/api"
 
 	"github.com/dagim-mante/Clip-Sync/client/internal/config"
 	"github.com/dagim-mante/Clip-Sync/client/internal/history"
@@ -30,7 +37,37 @@ func (f *fakeClipboard) SetText(s string) bool {
 	return true
 }
 
+type fakeDeleter struct{ err error }
+
+func (f *fakeDeleter) Delete(context.Context, string) error { return f.err }
+
+type fakeDevices struct {
+	mu      sync.Mutex
+	devices []protocol.Device
+	calls   int
+}
+
+func (f *fakeDevices) ListDevices(context.Context, string) ([]protocol.Device, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls++
+	return f.devices, nil
+}
+func (f *fakeDevices) RevokeDevice(context.Context, string, string) error { return nil }
+func (f *fakeDevices) UpdateDevice(context.Context, string, string, protocol.UpdateDeviceReq) (*protocol.UpdateDeviceResp, error) {
+	return &protocol.UpdateDeviceResp{}, nil
+}
+
+type staticToken struct{}
+
+func (staticToken) AccessToken(context.Context) (string, error) { return "tok", nil }
+
 func newClips(t *testing.T) (*ClipService, *history.Store, *fakeClipboard, *int) {
+	cs, h, cb, hidden, _ := newClipsWith(t, &fakeDeleter{}, nil)
+	return cs, h, cb, hidden
+}
+
+func newClipsWith(t *testing.T, del ClipDeleter, names *DeviceNames) (*ClipService, *history.Store, *fakeClipboard, *int, *ClipServiceDeps) {
 	t.Helper()
 	cfg, err := config.Open(filepath.Join(t.TempDir(), "settings.json"))
 	if err != nil {
@@ -42,8 +79,15 @@ func newClips(t *testing.T) (*ClipService, *history.Store, *fakeClipboard, *int)
 	h := history.New(10)
 	cb := &fakeClipboard{}
 	hidden := 0
-	cs := NewClipService(session.New(cfg, noTokens{}, nil), h, cb, func() { hidden++ })
-	return cs, h, cb, &hidden
+	d := ClipServiceDeps{
+		Session:     session.New(cfg, noTokens{}, nil),
+		History:     h,
+		Clipboard:   cb,
+		HidePopup:   func() { hidden++ },
+		Clips:       del,
+		DeviceNames: names,
+	}
+	return NewClipService(d), h, cb, &hidden, &d
 }
 
 func TestListFiltersAndLabels(t *testing.T) {
@@ -94,12 +138,68 @@ func TestUseWritesClipboardAndHides(t *testing.T) {
 }
 
 func TestDelete(t *testing.T) {
-	cs, h, _, _ := newClips(t)
+	ctx := context.Background()
+	del := &fakeDeleter{}
+	cs, h, _, _, _ := newClipsWith(t, del, nil)
 	h.Upsert(protocol.Clip{ID: "1", Hash: "a", Seq: 1, Content: "x"})
-	if r := cs.Delete("1"); !r.OK || len(h.List()) != 0 {
+
+	del.err = &api.NetworkError{Err: errors.New("down")}
+	if r := cs.Delete(ctx, "1"); r.OK || r.Code != "network_error" || len(h.List()) != 1 {
+		t.Fatalf("offline Delete = %+v, kept %d", r, len(h.List()))
+	}
+	del.err = nil
+	if r := cs.Delete(ctx, "1"); !r.OK || len(h.List()) != 0 {
 		t.Fatalf("Delete = %+v", r)
 	}
-	if r := cs.Delete("1"); r.OK {
+	if r := cs.Delete(ctx, "1"); r.OK {
 		t.Error("deleting twice succeeded")
+	}
+
+	// Already gone on the server (deleted elsewhere): remove it here too.
+	h.Upsert(protocol.Clip{ID: "2", Hash: "b", Seq: 2, Content: "y"})
+	del.err = &api.Error{Status: http.StatusNotFound, Code: "not_found"}
+	if r := cs.Delete(ctx, "2"); !r.OK || len(h.List()) != 0 {
+		t.Fatalf("Delete of a server-side missing clip = %+v", r)
+	}
+}
+
+func TestDeviceLabels(t *testing.T) {
+	devs := &fakeDevices{devices: []protocol.Device{{ID: "laptop", Name: "Dagi's laptop"}}}
+	var notified sync.WaitGroup
+	notified.Add(1)
+	var once sync.Once
+	names := NewDeviceNames(staticToken{}, devs, func() { once.Do(notified.Done) })
+	cs, h, _, _, _ := newClipsWith(t, &fakeDeleter{}, names)
+	h.Upsert(
+		protocol.Clip{ID: "1", Hash: "a", Seq: 1, DeviceID: "laptop", Content: "x"},
+		protocol.Clip{ID: "2", Hash: "b", Seq: 2, DeviceID: "gone", Content: "y"},
+		protocol.Clip{ID: "3", Hash: "c", Seq: 3, DeviceID: "me", Content: "z"},
+	)
+
+	// Before the names arrive: a neutral label, and a fetch is started.
+	first := cs.List("")
+	if first.Clips[1].Device != "Another device" || first.Clips[0].Device != "This device" {
+		t.Fatalf("labels before names = %+v", first.Clips)
+	}
+	done := make(chan struct{})
+	go func() { notified.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("names were never fetched")
+	}
+
+	got := cs.List("")
+	if got.Clips[2].Device != "Dagi's laptop" || got.Clips[1].Device != "Removed device" || got.Clips[0].Device != "This device" {
+		t.Fatalf("labels = %+v", got.Clips)
+	}
+	// "gone" is still unknown, but another fetch waits for the min gap.
+	cs.List("")
+	time.Sleep(20 * time.Millisecond)
+	devs.mu.Lock()
+	calls := devs.calls
+	devs.mu.Unlock()
+	if calls != 1 {
+		t.Fatalf("device list fetched %d times", calls)
 	}
 }

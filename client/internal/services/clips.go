@@ -1,15 +1,23 @@
 package services
 
 import (
+	"context"
+	"errors"
+	"log"
 	"strings"
 	"time"
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/dagim-mante/Clip-Sync/client/internal/api"
+	"github.com/dagim-mante/Clip-Sync/client/internal/clipsapi"
 	"github.com/dagim-mante/Clip-Sync/client/internal/history"
 	"github.com/dagim-mante/Clip-Sync/client/internal/session"
+	"github.com/dagim-mante/Clip-Sync/client/internal/syncer"
 	"github.com/dagim-mante/Clip-Sync/shared/protocol"
 )
+
+const clipDeleteTimeout = 10 * time.Second
 
 // previewRunes is how much of a clip the popup gets for display. The full
 // text stays in Go: search runs here and Use writes it from here.
@@ -21,16 +29,35 @@ type Clipboard interface {
 	SetText(text string) bool
 }
 
-// ClipService serves the clipboard history to the popup.
-type ClipService struct {
-	sess      *session.Session
-	hist      *history.Store
-	clipboard Clipboard
-	hidePopup func()
+// ClipDeleter deletes a clip on the server. *clipsapi.Client implements it.
+type ClipDeleter interface {
+	Delete(ctx context.Context, id string) error
 }
 
-func NewClipService(sess *session.Session, hist *history.Store, clipboard Clipboard, hidePopup func()) *ClipService {
-	return &ClipService{sess: sess, hist: hist, clipboard: clipboard, hidePopup: hidePopup}
+// Engine is the sync engine as the popup sees it. *syncer.Engine implements it.
+type Engine interface {
+	SyncNow()
+	Status() syncer.Status
+}
+
+// ClipServiceDeps are ClipService's collaborators.
+type ClipServiceDeps struct {
+	Session     *session.Session
+	History     *history.Store
+	Clipboard   Clipboard
+	HidePopup   func()
+	Clips       ClipDeleter
+	Engine      Engine
+	DeviceNames *DeviceNames
+}
+
+// ClipService serves the clipboard history to the popup.
+type ClipService struct {
+	d ClipServiceDeps
+}
+
+func NewClipService(d ClipServiceDeps) *ClipService {
+	return &ClipService{d: d}
 }
 
 // ClipView is one history entry as the popup shows it.
@@ -58,46 +85,86 @@ type ClipActionResult struct {
 // List returns the history newest first, filtered by query (case-insensitive,
 // over the full text).
 func (cs *ClipService) List(query string) ClipList {
-	all := cs.hist.List()
+	all := cs.d.History.List()
 	q := strings.ToLower(strings.TrimSpace(query))
-	me := cs.sess.DeviceID()
+	me := cs.d.Session.DeviceID()
 
 	out := ClipList{Clips: make([]ClipView, 0, len(all)), Total: len(all)}
+	var others []string
 	for _, c := range all {
+		if c.DeviceID != me {
+			others = append(others, c.DeviceID)
+		}
 		if q != "" && !strings.Contains(strings.ToLower(c.Content), q) {
 			continue
 		}
-		out.Clips = append(out.Clips, view(c, me))
+		out.Clips = append(out.Clips, cs.view(c, me))
+	}
+	if cs.d.DeviceNames != nil {
+		cs.d.DeviceNames.want(others) // names arrive later via clips:updated
 	}
 	return out
 }
 
 // Use copies a clip to the system clipboard and hides the popup.
 func (cs *ClipService) Use(id string) ClipActionResult {
-	c, ok := cs.hist.Get(id)
+	c, ok := cs.d.History.Get(id)
 	if !ok {
 		return ClipActionResult{Code: "not_found", Message: "This clip is gone. It may have been deleted on another device."}
 	}
-	if !cs.clipboard.SetText(c.Content) {
+	if !cs.d.Clipboard.SetText(c.Content) {
 		return ClipActionResult{Code: "clipboard_error", Message: "Couldn’t write to the clipboard. Try again."}
 	}
-	cs.hidePopup()
+	cs.d.HidePopup()
 	return ClipActionResult{OK: true}
 }
 
-// Delete removes a clip from the history.
-func (cs *ClipService) Delete(id string) ClipActionResult {
-	if !cs.hist.Remove(id) {
+// Delete removes a clip on every device: on the server first, then here.
+func (cs *ClipService) Delete(ctx context.Context, id string) ClipActionResult {
+	if _, ok := cs.d.History.Get(id); !ok {
 		return ClipActionResult{Code: "not_found", Message: "This clip is already gone."}
 	}
-	return ClipActionResult{OK: true}
+	ctx, cancel := context.WithTimeout(ctx, clipDeleteTimeout)
+	defer cancel()
+
+	err := cs.d.Clips.Delete(ctx, id)
+	switch {
+	case err == nil, clipsapi.IsNotFound(err): // gone on the server too
+		cs.d.History.Remove(id)
+		return ClipActionResult{OK: true}
+	case errors.Is(err, clipsapi.ErrSessionEnded):
+		return ClipActionResult{Code: "session_expired", Message: "Your session ended. Sign in again."}
+	case api.IsNetworkError(err):
+		return ClipActionResult{Code: "network_error", Message: "Can’t reach the server. Try again when you’re online."}
+	default:
+		log.Printf("clips: delete %s failed: %v", id, err)
+		return ClipActionResult{Code: "delete_failed", Message: "Couldn’t delete the clip. Try again."}
+	}
 }
 
-func view(c protocol.Clip, myDevice string) ClipView {
+// SyncNow asks the engine for an immediate sync round. Never blocks.
+func (cs *ClipService) SyncNow() {
+	if cs.d.Engine != nil {
+		cs.d.Engine.SyncNow()
+	}
+}
+
+// Status is the sync engine's state (synced, syncing, offline, ...).
+func (cs *ClipService) Status() syncer.Status {
+	if cs.d.Engine == nil {
+		return syncer.Status{State: syncer.StateSignedOut}
+	}
+	return cs.d.Engine.Status()
+}
+
+func (cs *ClipService) view(c protocol.Clip, myDevice string) ClipView {
 	mine := myDevice != "" && c.DeviceID == myDevice
-	device := "Another device"
-	if mine {
-		device = "This device"
+	device := "This device"
+	if !mine {
+		device = "Another device"
+		if cs.d.DeviceNames != nil {
+			device = cs.d.DeviceNames.label(c.DeviceID)
+		}
 	}
 	return ClipView{
 		ID:        c.ID,

@@ -136,6 +136,24 @@ func (s *Session) AccessToken(ctx context.Context) (string, error) {
 	return s.accessToken, nil
 }
 
+// ForceRefresh gets a new access token now, even if the current one looks
+// valid (the server said it expired: clock skew). Errors as AccessToken.
+func (s *Session) ForceRefresh(ctx context.Context) error {
+	return s.refreshNow(ctx)
+}
+
+// Invalidate ends the session locally because the server no longer accepts
+// it (device revoked, token rejected). The UI is told the session expired.
+func (s *Session) Invalidate() {
+	s.mu.Lock()
+	state := s.state
+	s.mu.Unlock()
+	if state == StateLoggedOut {
+		return
+	}
+	s.signOutLocal(ReasonSessionExpired)
+}
+
 // refreshNow trades the refresh token for a new pair. Concurrent callers share
 // one request. That matters: the server treats a refresh token used twice as
 // stolen and ends the whole session.

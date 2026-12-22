@@ -12,10 +12,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as syncer$0 from "../syncer/models.js";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
 /**
- * Delete removes a clip from the history.
+ * Delete removes a clip on every device: on the server first, then here.
  */
 export function Delete(id: string): $CancellablePromise<$models.ClipActionResult> {
     return $Call.ByID(2625701302, id);
@@ -27,6 +31,20 @@ export function Delete(id: string): $CancellablePromise<$models.ClipActionResult
  */
 export function List(query: string): $CancellablePromise<$models.ClipList> {
     return $Call.ByID(984623437, query);
+}
+
+/**
+ * Status is the sync engine's state (synced, syncing, offline, ...).
+ */
+export function Status(): $CancellablePromise<syncer$0.Status> {
+    return $Call.ByID(382859939);
+}
+
+/**
+ * SyncNow asks the engine for an immediate sync round. Never blocks.
+ */
+export function SyncNow(): $CancellablePromise<void> {
+    return $Call.ByID(95142190);
 }
 
 /**

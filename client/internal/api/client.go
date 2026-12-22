@@ -67,6 +67,13 @@ func (c *Client) do(ctx context.Context, method, path string, in, out any) error
 	return c.doAuth(ctx, method, path, "", in, out)
 }
 
+// Do sends an authorized JSON request for other API packages (clipsapi):
+// in is encoded as the body when non-nil, out receives a 2xx body when
+// non-nil. Failures are *Error (the server answered) or *NetworkError.
+func (c *Client) Do(ctx context.Context, method, path, token string, in, out any) error {
+	return c.doAuth(ctx, method, path, token, in, out)
+}
+
 // doAuth is do with an "Authorization: Bearer <token>" header; an empty token sends none.
 func (c *Client) doAuth(ctx context.Context, method, path, token string, in, out any) error {
 	var body io.Reader

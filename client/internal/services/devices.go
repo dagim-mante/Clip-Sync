@@ -23,12 +23,13 @@ type DevicesAPI interface {
 
 // DevicesService manages the devices signed in to the current account.
 type DevicesService struct {
-	sess *session.Session
-	api  DevicesAPI
+	sess  *session.Session
+	api   DevicesAPI
+	names *DeviceNames // the popup's device labels; kept fresh from here
 }
 
-func NewDevicesService(sess *session.Session, api DevicesAPI) *DevicesService {
-	return &DevicesService{sess: sess, api: api}
+func NewDevicesService(sess *session.Session, api DevicesAPI, names *DeviceNames) *DevicesService {
+	return &DevicesService{sess: sess, api: api, names: names}
 }
 
 // DevicesResult follows the same shape as AuthResult: expected failures are
@@ -68,6 +69,9 @@ func (ds *DevicesService) List(ctx context.Context) DevicesResult {
 	if devices == nil {
 		devices = []protocol.Device{}
 	}
+	if ds.names != nil {
+		ds.names.set(devices)
+	}
 	return DevicesResult{OK: true, Devices: devices}
 }
 
@@ -88,6 +92,7 @@ func (ds *DevicesService) Revoke(ctx context.Context, id string) DeviceResult {
 	if err := ds.api.RevokeDevice(ctx, token, id); err != nil {
 		return actionFailure(err)
 	}
+	ds.forgetNames()
 	return DeviceResult{OK: true}
 }
 
@@ -114,7 +119,18 @@ func (ds *DevicesService) Update(ctx context.Context, in UpdateDeviceInput) Devi
 	if err != nil {
 		return actionFailure(err)
 	}
+	ds.forgetNames()
 	return DeviceResult{OK: true}
+}
+
+// forgetNames makes the popup reload device names after a rename or removal.
+func (ds *DevicesService) forgetNames() {
+	if ds.names != nil {
+		ds.names.reset()
+		if ds.names.notify != nil {
+			ds.names.notify()
+		}
+	}
 }
 
 func invalid(field, msg string) DeviceResult {

@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Events } from "@wailsio/runtime";
-import { ClipService, CLIPS_UPDATED, type ClipView } from "../../api/clips";
+import {
+  ClipService,
+  CLIPS_UPDATED,
+  ENGINE_STATUS,
+  EngineState,
+  type ClipView,
+  type EngineStatus,
+} from "../../api/clips";
 import { POPUP_SHOWN, State } from "../../api/session";
 import { useSession } from "../../context/SessionContext";
 import { useToast } from "../../context/ToastContext";
@@ -16,6 +23,7 @@ export default function PopupPage() {
   const [clips, setClips] = useState<ClipView[]>([]);
   const [total, setTotal] = useState(0);
   const [selected, setSelected] = useState(0);
+  const [engine, setEngine] = useState<EngineState>(EngineState.StateSyncing);
   const latest = useRef(0); // drops answers to outdated searches
 
   const load = useCallback(async (q: string) => {
@@ -50,9 +58,14 @@ export default function PopupPage() {
       search.current?.focus();
     });
     const offUpdated = Events.On(CLIPS_UPDATED, () => load(queryRef.current));
+    const offEngine = Events.On(ENGINE_STATUS, (ev) => setEngine((ev.data as EngineStatus).state));
+    ClipService.Status()
+      .then((st) => setEngine(st.state))
+      .catch((err) => console.error("engine status:", err));
     return () => {
       offShown();
       offUpdated();
+      offEngine();
     };
   }, [load]);
 
@@ -119,8 +132,8 @@ export default function PopupPage() {
         />
       </header>
 
-      {status.state === State.StateOffline && (
-        <p className="popup__notice">Offline. Showing what’s already here; new clips sync when you’re back.</p>
+      {!signedOut && (status.state === State.StateOffline || engine === EngineState.StateOffline) && (
+        <p className="popup__notice">Offline. Showing what’s already here; retrying in the background.</p>
       )}
 
       <main className="popup__body">
@@ -140,6 +153,8 @@ export default function PopupPage() {
               />
             ))}
           </ul>
+        ) : total === 0 && engine === EngineState.StateSyncing ? (
+          <p className="popup__empty">Loading your clipboard history…</p>
         ) : total > 0 ? (
           <p className="popup__empty">No clips match “{query.trim()}”.</p>
         ) : (

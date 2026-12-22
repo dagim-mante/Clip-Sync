@@ -16,9 +16,10 @@ const DefaultHotkey = "CmdOrCtrl+Shift+V"
 // shell owns the two windows, the global hotkey and the rules for showing
 // them. The tray and the hotkey both go through showPopup.
 type shell struct {
-	app   *application.App
-	sess  *session.Session
-	main  *application.WebviewWindow
+	app    *application.App
+	sess   *session.Session
+	engine syncNower
+	main   *application.WebviewWindow
 	popup *application.WebviewWindow
 
 	quitting atomic.Bool // set on shutdown: windows may really close then
@@ -28,8 +29,11 @@ type shell struct {
 	hotkeyErr error // last registration failure, surfaced to settings later
 }
 
-func newShell(app *application.App, sess *session.Session) *shell {
-	s := &shell{app: app, sess: sess}
+// syncNower asks the sync engine for an immediate round. *syncer.Engine implements it.
+type syncNower interface{ SyncNow() }
+
+func newShell(app *application.App, sess *session.Session, engine syncNower) *shell {
+	s := &shell{app: app, sess: sess, engine: engine}
 
 	// The main window: sign-in and account screens. Closing it only hides it.
 	s.main = app.Window.NewWithOptions(application.WebviewWindowOptions{
@@ -86,6 +90,7 @@ func (s *shell) showPopup() {
 		s.showMain()
 		return
 	}
+	s.engine.SyncNow() // freshest history while the popup opens; never blocks
 	s.popup.Center()
 	s.popup.Show()
 	s.popup.Focus()
