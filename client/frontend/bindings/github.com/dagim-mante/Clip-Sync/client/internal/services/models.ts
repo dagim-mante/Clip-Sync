@@ -90,15 +90,11 @@ export class DevicesResult {
 }
 
 export class LoginInput {
-    "serverUrl": string;
     "email": string;
     "password": string;
 
     /** Creates a new LoginInput instance. */
     constructor($$source: Partial<LoginInput> = {}) {
-        if (!("serverUrl" in $$source)) {
-            this["serverUrl"] = "";
-        }
         if (!("email" in $$source)) {
             this["email"] = "";
         }
@@ -119,16 +115,12 @@ export class LoginInput {
 }
 
 export class RegisterInput {
-    "serverUrl": string;
     "name": string;
     "email": string;
     "password": string;
 
     /** Creates a new RegisterInput instance. */
     constructor($$source: Partial<RegisterInput> = {}) {
-        if (!("serverUrl" in $$source)) {
-            this["serverUrl"] = "";
-        }
         if (!("name" in $$source)) {
             this["name"] = "";
         }

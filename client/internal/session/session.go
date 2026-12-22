@@ -27,12 +27,17 @@ const (
 	StateOffline State = "offline"
 )
 
+// Reasons a session ended without the user asking (Status.Reason).
+const ReasonSessionExpired = "session_expired"
+
 // Status is what the UI needs to know. It is sent to the frontend as JSON.
 type Status struct {
 	State     State          `json:"state"`
 	User      *protocol.User `json:"user"`
-	ServerURL string         `json:"serverURL"`
 	LastEmail string         `json:"lastEmail"`
+	// Reason says why the session last ended when it wasn't the user's choice;
+	// empty otherwise. Cleared on the next sign-in.
+	Reason string `json:"reason,omitempty"`
 }
 
 // AuthAPI is the part of the server API the session needs. *api.Client implements it.
@@ -62,29 +67,30 @@ const refreshMargin = 30 * time.Second
 type Session struct {
 	cfg    *config.Store
 	tokens TokenStore
-	newAPI func(baseURL string) AuthAPI
+	api    AuthAPI
 
 	sf   singleflight.Group //make concurrent refresh requests share one request
 	wake chan struct{}      // retry now signal on offline loop
+	kick chan struct{}      // tokens or state changed: the refresh loop re-plans
 
 	mu          sync.Mutex // guards everything below
 	state       State
+	reason      string
 	user        *protocol.User
-	api         AuthAPI
 	refresh     string
 	accessToken string
 	accessExp   time.Time
 	onChange    func(Status)
 }
 
-func New(cfg *config.Store, tokens TokenStore, newAPI func(baseURL string) AuthAPI) *Session {
+func New(cfg *config.Store, tokens TokenStore, api AuthAPI) *Session {
 	return &Session{
 		cfg:    cfg,
 		tokens: tokens,
-		newAPI: newAPI,
+		api:    api,
 		wake:   make(chan struct{}),
+		kick:   make(chan struct{}, 1),
 		state:  StateRestoring,
-		api:    newAPI(cfg.Get().ServerURL),
 	}
 }
 
@@ -102,7 +108,7 @@ func (s *Session) Status() Status {
 
 func (s *Session) statusLocked() Status {
 	c := s.cfg.Get()
-	st := Status{State: s.state, ServerURL: c.ServerURL, LastEmail: c.Email}
+	st := Status{State: s.state, LastEmail: c.Email, Reason: s.reason}
 	if s.user != nil {
 		u := *s.user
 		st.User = &u
@@ -117,8 +123,17 @@ func (s *Session) SetState(next State, user *protocol.User) {
 	st, cb := s.statusLocked(), s.onChange
 	s.mu.Unlock()
 
+	s.replan()
 	if changed && cb != nil {
 		cb(st)
+	}
+}
+
+// replan wakes the refresh loop so it recomputes when to refresh. Never blocks.
+func (s *Session) replan() {
+	select {
+	case s.kick <- struct{}{}:
+	default:
 	}
 }
 

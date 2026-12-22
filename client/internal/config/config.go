@@ -1,5 +1,5 @@
-// Package config persists the non-secret settings the app needs between runs.
-// like server URL, Device id,email,name
+// Package config persists the non-secret settings the app needs between runs
+// (device id, email, name) and reads the server address from the environment.
 package config
 
 import (
@@ -12,10 +12,7 @@ import (
 	"sync"
 )
 
-const DefaultServerAddress = "http://localhost:3000"
-
 type Settings struct {
-	ServerURL string `json:"serverURL"`
 	// DeviceID identifies this installation to the server. It survives sign-out
 	// on purpose, so signing back in reuses the same entry in the device list.
 	DeviceID string `json:"deviceId"`
@@ -40,17 +37,10 @@ func DefaultPath() (string, error) {
 	return filepath.Join(dir, "ClipSync", "settings.json"), nil
 }
 
-func defaultServerURL() string {
-	if v := os.Getenv("CLIPSYNC_SERVER_URL"); v != "" {
-		return v
-	}
-	return DefaultServerAddress
-}
-
 // Open loads the settings file, or starts from defaults on first run. An
 // unreadable (corrupt) file is treated like a first run instead of blocking startup.
 func Open(path string) (*Store, error) {
-	s := &Store{path: path, cur: Settings{ServerURL: defaultServerURL()}}
+	s := &Store{path: path}
 
 	data, err := os.ReadFile(path)
 	switch {
@@ -65,10 +55,6 @@ func Open(path string) (*Store, error) {
 		} else {
 			s.cur = loaded
 		}
-	}
-
-	if s.cur.ServerURL == "" {
-		s.cur.ServerURL = defaultServerURL()
 	}
 	return s, nil
 }

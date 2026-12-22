@@ -17,12 +17,12 @@ type DevicesAPI interface {
 
 // DevicesService lists the devices signed in to the current account.
 type DevicesService struct {
-	sess   *session.Session
-	newAPI func(baseURL string) DevicesAPI
+	sess *session.Session
+	api  DevicesAPI
 }
 
-func NewDevicesService(sess *session.Session, newAPI func(baseURL string) DevicesAPI) *DevicesService {
-	return &DevicesService{sess: sess, newAPI: newAPI}
+func NewDevicesService(sess *session.Session, api DevicesAPI) *DevicesService {
+	return &DevicesService{sess: sess, api: api}
 }
 
 // DevicesResult follows the same shape as AuthResult: expected failures are
@@ -40,7 +40,7 @@ func (ds *DevicesService) List(ctx context.Context) DevicesResult {
 	if err != nil {
 		return devicesFailure(err)
 	}
-	devices, err := ds.newAPI(ds.sess.Status().ServerURL).ListDevices(ctx, token)
+	devices, err := ds.api.ListDevices(ctx, token)
 	if err != nil {
 		return devicesFailure(err)
 	}

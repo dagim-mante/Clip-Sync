@@ -5,7 +5,6 @@ import { AuthResult, AuthService } from "../../bindings/github.com/dagim-mante/C
 export default function RegisterPage() {
   const navigate = useNavigate()
   const [form, setForm] = useState({
-      serverUrl: "",
       name: "",
       email: "",
       password: "",
@@ -43,7 +42,6 @@ export default function RegisterPage() {
     
     try {
       const result: AuthResult = await AuthService.Register({
-        serverUrl: form.serverUrl.trim(),
         name: form.name.trim(),
         email: form.email.trim(),
         password: form.password,
@@ -75,22 +73,6 @@ export default function RegisterPage() {
       <p>Get started with Clip-Sync</p>
 
       <form onSubmit={handleSubmit}>
-        <div>
-          <label htmlFor="serverUrl">Server URL</label>
-          <input
-            id="serverUrl"
-            name="serverUrl"
-            type="url"
-            placeholder="https://your-server.com"
-            value={form.serverUrl}
-            onChange={handleChange}
-            required
-            disabled={loading}
-          />
-          {errors.serverUrl && (
-            <p role="alert">{errors.serverUrl}</p>
-          )}
-        </div>
 
         <div>
           <label htmlFor="name">Nme</label>

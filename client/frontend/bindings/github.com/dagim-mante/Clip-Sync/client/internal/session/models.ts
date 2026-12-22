@@ -43,8 +43,13 @@ export enum State {
 export class Status {
     "state": State;
     "user": protocol$0.User | null;
-    "serverURL": string;
     "lastEmail": string;
+
+    /**
+     * Reason says why the session last ended when it wasn't the user's choice;
+     * empty otherwise. Cleared on the next sign-in.
+     */
+    "reason"?: string;
 
     /** Creates a new Status instance. */
     constructor($$source: Partial<Status> = {}) {
@@ -53,9 +58,6 @@ export class Status {
         }
         if (!("user" in $$source)) {
             this["user"] = null;
-        }
-        if (!("serverURL" in $$source)) {
-            this["serverURL"] = "";
         }
         if (!("lastEmail" in $$source)) {
             this["lastEmail"] = "";

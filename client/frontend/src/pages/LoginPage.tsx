@@ -7,7 +7,6 @@ export default function LoginPage() {
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
-    serverUrl: "",
     email: "",
     password: "",
   });
@@ -44,7 +43,6 @@ export default function LoginPage() {
 
     try {
       const result: AuthResult = await AuthService.Login({
-        serverUrl: form.serverUrl.trim(),
         email: form.email.trim(),
         password: form.password,
       });
@@ -75,22 +73,6 @@ export default function LoginPage() {
       <p>Sign in to your account</p>
 
       <form onSubmit={handleSubmit}>
-        <div>
-          <label htmlFor="serverUrl">Server URL</label>
-          <input
-            id="serverUrl"
-            name="serverUrl"
-            type="url"
-            placeholder="https://your-server.com"
-            value={form.serverUrl}
-            onChange={handleChange}
-            required
-            disabled={loading}
-          />
-          {errors.serverUrl && (
-            <p role="alert">{errors.serverUrl}</p>
-          )}
-        </div>
 
         <div>
           <label htmlFor="email">Email</label>

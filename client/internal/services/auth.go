@@ -18,16 +18,14 @@ func NewAuthService(sess *session.Session) *AuthService {
 }
 
 type LoginInput struct {
-	ServerURL string `json:"serverUrl"`
-	Email     string `json:"email"`
-	Password  string `json:"password"`
+	Email    string `json:"email"`
+	Password string `json:"password"`
 }
 
 type RegisterInput struct {
-	ServerURL string `json:"serverUrl"`
-	Name      string `json:"name"`
-	Email     string `json:"email"`
-	Password  string `json:"password"`
+	Name     string `json:"name"`
+	Email    string `json:"email"`
+	Password string `json:"password"`
 }
 
 // AuthResult is the answer to Login, Register and Logout. Expected failures
@@ -48,7 +46,7 @@ func (as *AuthService) Status() session.Status {
 }
 
 func (as *AuthService) Login(ctx context.Context, in LoginInput) AuthResult {
-	if err := as.sess.Login(ctx, in.ServerURL, in.Email, in.Password); err != nil {
+	if err := as.sess.Login(ctx, in.Email, in.Password); err != nil {
 		return as.failure(err)
 	}
 	return as.success()
@@ -61,7 +59,7 @@ func (as *AuthService) Logout(ctx context.Context) AuthResult {
 }
 
 func (as *AuthService) Register(ctx context.Context, in RegisterInput) AuthResult {
-	if err := as.sess.Register(ctx, in.ServerURL, in.Name, in.Email, in.Password); err != nil {
+	if err := as.sess.Register(ctx, in.Name, in.Email, in.Password); err != nil {
 		return as.failure(err)
 	}
 	return as.success()
@@ -74,14 +72,9 @@ func (as *AuthService) success() AuthResult {
 func (as *AuthService) failure(err error) AuthResult {
 	resp := AuthResult{Status: as.sess.Status()}
 
-	var urlErr *session.InvalidServerURLError
 	var apiErr *api.Error
 
 	switch {
-	case errors.As(err, &urlErr):
-		resp.Code = "invalid_server_url"
-		resp.Message = urlErr.Reason
-		resp.Fields = map[string]string{"serverUrl": urlErr.Reason}
 	case errors.Is(err, session.ErrAlreadySignedIn):
 		resp.Code = "already_signed_in"
 		resp.Message = "You’re already signed in."

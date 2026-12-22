@@ -29,7 +29,19 @@ func main() {
 }
 
 func run() error {
-	// 1. settings (server address, device id) and the session on top of them
+	// 1. the server address comes from CLIPSYNC_SERVER_URL (environment or .env)
+	if path, err := config.LoadDotEnv(); err != nil {
+		return err
+	} else if path != "" {
+		log.Printf("config: loaded %s", path)
+	}
+	serverURL, err := config.ServerURL()
+	if err != nil {
+		return err
+	}
+	client := api.New(serverURL)
+
+	// 2. settings (device id, last email) and the session on top of them
 	settingsPath, err := config.DefaultPath()
 	if err != nil {
 		return err
@@ -38,19 +50,15 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	sess := session.New(settings, secrets.Keyring{}, func(baseURL string) session.AuthAPI {
-		return api.New(baseURL)
-	})
+	sess := session.New(settings, secrets.Keyring{}, client)
 
-	// 2. the app: services are the Go objects the frontend can call
+	// 3. the app: services are the Go objects the frontend can call
 	app := application.New(application.Options{
 		Name:        "ClipSync",
 		Description: "Your clipboard, on every computer you use.",
 		Services: []application.Service{
 			application.NewService(services.NewAuthService(sess)),
-			application.NewService(services.NewDevicesService(sess, func(baseURL string) services.DevicesAPI {
-				return api.New(baseURL)
-			})),
+			application.NewService(services.NewDevicesService(sess, client)),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -60,12 +68,12 @@ func run() error {
 		},
 	})
 
-	// 3. tell every window when the session changes (payload: session.Status)
+	// 4. tell every window when the session changes (payload: session.Status)
 	sess.OnChange(func(st session.Status) {
 		app.Event.Emit("auth:changed", st)
 	})
 
-	// 4. the main window
+	// 5. the main window
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "ClipSync",
 		Width:            1000,
@@ -76,7 +84,7 @@ func run() error {
 		URL:              "/",
 	})
 
-	// 5. restore the previous session in the background, then run the app
+	// 6. restore the previous session and keep it fresh in the background, then run the app
 	sess.Start(context.Background())
 	return app.Run()
 }
