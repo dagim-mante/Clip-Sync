@@ -106,6 +106,11 @@ func (s *Session) Status() Status {
 	return s.statusLocked()
 }
 
+// DeviceID is this installation's id on the server ("" before the first sign-in).
+func (s *Session) DeviceID() string {
+	return s.cfg.Get().DeviceID
+}
+
 func (s *Session) statusLocked() Status {
 	c := s.cfg.Get()
 	st := Status{State: s.state, LastEmail: c.Email, Reason: s.reason}

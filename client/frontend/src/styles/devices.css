@@ -2,14 +2,22 @@
 
 .device {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   padding: 16px 0;
 }
 .device + .device { box-shadow: 0 -1px 0 var(--line); }
 
+.device__info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .device__main { display: flex; align-items: center; gap: 10px; }
-.device__name { font-size: 15px; font-weight: 550; }
+.device__name {
+  font-size: 15px;
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .device__meta {
   display: flex;
@@ -18,8 +26,25 @@
   color: var(--text-muted);
   font-size: 13px;
 }
+.device__confirm { color: var(--danger); font-size: 13px; }
 
-.device--skeleton { gap: 8px; }
+/* Actions stay out of the way until the row is hovered or focused. */
+.device__actions { display: flex; gap: 4px; flex: none; opacity: 0; transition: opacity 0.12s; }
+.device:hover .device__actions,
+.device:focus-within .device__actions,
+.device__actions:has(.btn--danger) { opacity: 1; }
+@media (hover: none) { .device__actions { opacity: 1; } }
+
+.device--editing { display: block; }
+.device-edit { display: flex; flex-direction: column; gap: 12px; }
+.device-edit__fields { display: grid; grid-template-columns: 1fr 160px; gap: 12px; align-items: start; }
+.device-edit__actions { display: flex; justify-content: flex-end; gap: 4px; }
+
+@media (max-width: 560px) {
+  .device-edit__fields { grid-template-columns: 1fr; }
+}
+
+.device--skeleton { flex-direction: column; align-items: flex-start; gap: 8px; }
 .skeleton {
   display: block;
   height: 12px;

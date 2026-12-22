@@ -23,6 +23,17 @@ export interface AuthResult {
 }
 
 /**
+ * DeviceResult is the answer to Revoke and Update. Fields holds validation
+ * problems keyed by input field name ("name", "platform").
+ */
+export interface DeviceResult {
+    "ok": boolean;
+    "code"?: string;
+    "message"?: string;
+    "fields"?: { [_ in string]?: string } | null;
+}
+
+/**
  * DevicesResult follows the same shape as AuthResult: expected failures are
  * data with a stable Code and a Message fit to show.
  */
@@ -42,4 +53,14 @@ export interface RegisterInput {
     "name": string;
     "email": string;
     "password": string;
+}
+
+export interface UpdateDeviceInput {
+    "id": string;
+    "name": string;
+
+    /**
+     * "windows", "macos", "linux" or "" for unknown
+     */
+    "platform": string;
 }

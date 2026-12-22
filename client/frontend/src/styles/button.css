@@ -23,6 +23,10 @@
 
 .btn--ghost { background: transparent; color: var(--text-muted); }
 .btn--ghost:hover:not(:disabled) { background: var(--subtle); color: var(--text); }
+.btn--ghost-danger:hover:not(:disabled) { color: var(--danger); background: var(--danger-bg); }
+
+.btn--danger { background: var(--danger); color: #fff; }
+.btn--danger:hover:not(:disabled) { filter: brightness(0.92); }
 
 .btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ring); }
 .btn:disabled { opacity: 0.5; cursor: default; }

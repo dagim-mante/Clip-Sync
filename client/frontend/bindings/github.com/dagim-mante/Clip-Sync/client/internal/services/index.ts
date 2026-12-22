@@ -10,7 +10,9 @@ export {
 
 export type {
     AuthResult,
+    DeviceResult,
     DevicesResult,
     LoginInput,
-    RegisterInput
+    RegisterInput,
+    UpdateDeviceInput
 } from "./models.js";
