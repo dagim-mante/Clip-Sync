@@ -8,27 +8,27 @@
         AllowPromptForPassword="false">
     </Settings>
     <Installer
-        Path="client.exe"
+        Path="ClipSync.exe"
         Arguments=""
-        InstallLocation="C:\Program Files\My Company\My Product">
+        InstallLocation="C:\Program Files\ClipSync\ClipSync">
     </Installer>
     <PackageInformation
-        PackageName="My Product"
-        PackageDisplayName="My Product"
-        PublisherName="CN=My Company"
-        PublisherDisplayName="My Company"
+        PackageName="ClipSync"
+        PackageDisplayName="ClipSync"
+        PublisherName="CN=ClipSync"
+        PublisherDisplayName="ClipSync"
         Version="0.1.0.0"
-        PackageDescription="A client application">
+        PackageDescription="Your clipboard, on every computer you use.">
         <Capabilities>
             <Capability Name="runFullTrust" />
             
         </Capabilities>
         <Applications>
             <Application
-                Id="com.example.client"
-                Description="A client application"
-                DisplayName="My Product"
-                ExecutableName="client.exe"
+                Id="com.clipsync.app"
+                Description="Your clipboard, on every computer you use."
+                DisplayName="ClipSync"
+                ExecutableName="ClipSync.exe"
                 EntryPoint="Windows.FullTrustApplication">
                 
             </Application>
@@ -41,13 +41,13 @@
         </Dependencies>
         <Properties>
             <Framework>false</Framework>
-            <DisplayName>My Product</DisplayName>
-            <PublisherDisplayName>My Company</PublisherDisplayName>
-            <Description>A client application</Description>
+            <DisplayName>ClipSync</DisplayName>
+            <PublisherDisplayName>ClipSync</PublisherDisplayName>
+            <Description>Your clipboard, on every computer you use.</Description>
             <Logo>Assets\AppIcon.png</Logo>
         </Properties>
     </PackageInformation>
-    <SaveLocation PackagePath="client.msix" />
+    <SaveLocation PackagePath="ClipSync.msix" />
     <PackageIntegrity>
         <CertificatePath></CertificatePath>
     </PackageIntegrity>

@@ -3,26 +3,26 @@
 #
 # The lines below are called `modelines`. See `:help modeline`
 
-name: "client.exe"
+name: "ClipSync"
 arch: ${GOARCH}
 platform: "linux"
 version: "0.1.0"
 section: "default"
 priority: "extra"
 maintainer: ${GIT_COMMITTER_NAME} <${GIT_COMMITTER_EMAIL}>
-description: "A client application"
-vendor: "My Company"
+description: "Your clipboard, on every computer you use."
+vendor: "ClipSync"
 homepage: "https://wails.io"
 license: "MIT"
 release: "1"
 
 contents:
-  - src: "./bin/client.exe"
-    dst: "/usr/local/bin/client.exe"
+  - src: "./bin/ClipSync"
+    dst: "/usr/local/bin/ClipSync"
   - src: "./build/appicon.png"
-    dst: "/usr/share/icons/hicolor/128x128/apps/client.exe.png"
-  - src: "./build/linux/client.exe.desktop"
-    dst: "/usr/share/applications/client.exe.desktop"
+    dst: "/usr/share/icons/hicolor/128x128/apps/ClipSync.png"
+  - src: "./build/linux/ClipSync.desktop"
+    dst: "/usr/share/applications/ClipSync.desktop"
 
 # Default dependencies for the GTK4 + WebKitGTK 6.0 stack (Ubuntu 24.04+ / Debian 13+)
 depends:

@@ -5,11 +5,11 @@
 	"info": {
 		"0409": {
 			"ProductVersion": "0.1.0",
-			"CompanyName": "My Company",
-			"FileDescription": "A client application",
-			"LegalCopyright": "© 2026, My Company",
-			"ProductName": "My Product",
-			"Comments": "This is a comment"
+			"CompanyName": "ClipSync",
+			"FileDescription": "Your clipboard, on every computer you use.",
+			"LegalCopyright": "© 2026, ClipSync",
+			"ProductName": "ClipSync",
+			"Comments": "Clipboard sync across your computers"
 		}
 	}
 }

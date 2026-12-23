@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=client
-Exec=client
-Icon=client
-Categories=Development;
+Name=ClipSync
+Exec=ClipSync
+Icon=ClipSync
+Categories=Utility;
 Terminal=false
 Keywords=wails
 Version=1.0

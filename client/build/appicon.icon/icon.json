@@ -1,6 +1,6 @@
 {
   "fill" : {
-    "automatic-gradient" : "extended-gray:1.00000,1.00000"
+    "solid" : "srgb:1.00000,0.89412,0.91373,1.00000"
   },
   "groups" : [
     {
@@ -8,22 +8,16 @@
         {
           "fill-specializations" : [
             {
-              "appearance" : "dark",
-              "value" : {
-                "solid" : "srgb:0.92143,0.92145,0.92144,1.00000"
-              }
-            },
-            {
               "appearance" : "tinted",
               "value" : {
                 "solid" : "srgb:0.83742,0.83744,0.83743,1.00000"
               }
             }
           ],
-          "image-name" : "wails_icon_vector.svg",
-          "name" : "wails_icon_vector",
+          "image-name" : "clipsync_mark.svg",
+          "name" : "clipsync_mark",
           "position" : {
-            "scale" : 0.85,
+            "scale" : 0.6,
             "translation-in-points" : [
               0.0,
               0.0

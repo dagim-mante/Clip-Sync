@@ -4,11 +4,13 @@ import (
 	"context"
 	"embed"
 	"log"
+	"os"
 	"sync/atomic"
 
 	"github.com/dagim-mante/Clip-Sync/client/internal/api"
 	"github.com/dagim-mante/Clip-Sync/client/internal/clipsapi"
 	"github.com/dagim-mante/Clip-Sync/client/internal/config"
+	"github.com/dagim-mante/Clip-Sync/client/internal/desktop"
 	"github.com/dagim-mante/Clip-Sync/client/internal/history"
 	"github.com/dagim-mante/Clip-Sync/client/internal/secrets"
 	"github.com/dagim-mante/Clip-Sync/client/internal/services"
@@ -27,11 +29,17 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+// The app icon (generated from build/appicon.svg). Linux has no icon resource
+// in the executable, so Wails sets this on the windows (title bar, taskbar).
+//
+//go:embed build/appicon.png
+var appIcon []byte
+
 // Events sent to the frontend.
 const (
-	eventAuthChanged  = "auth:changed"  // payload: session.Status
-	eventClipsUpdated = "clips:updated" // no payload: call ClipService.List again
-	eventEngineStatus = "engine:status" // payload: syncer.Status
+	eventAuthChanged  = "auth:changed"     // payload: session.Status
+	eventClipsUpdated = "clips:updated"    // no payload: call ClipService.List again
+	eventEngineStatus = "engine:status"    // payload: syncer.Status
 	eventSettings     = "settings:changed" // payload: services.SettingsView
 )
 
@@ -42,6 +50,43 @@ func main() {
 }
 
 func run() error {
+	// 0. the app comes first: a second launch (e.g. the GNOME shortcut running
+	// "clipsync --toggle-popup") hands its arguments to the running instance
+	// and exits inside application.New, before any config is read. Its working
+	// directory may be anywhere, so it must not depend on finding .env.
+	// It is a background (tray) app: closing every window does not quit; only
+	// the tray's Quit does.
+	var sh *shell
+	app := application.New(application.Options{
+		Name:        "ClipSync",
+		Description: "Your clipboard, on every computer you use.",
+		Icon:        appIcon,
+		Assets: application.AssetOptions{
+			Handler: application.AssetFileServerFS(assets),
+		},
+		SingleInstance: &application.SingleInstanceOptions{
+			UniqueID: "com.clipsync.app",
+			// A second launch shows the running instance. A desktop-managed
+			// shortcut (GNOME on Wayland) launches us with ToggleArg instead.
+			OnSecondInstanceLaunch: func(data application.SecondInstanceData) {
+				if sh == nil {
+					return
+				}
+				if desktop.HasToggleArg(data.Args) {
+					sh.togglePopup()
+				} else {
+					sh.showMain()
+				}
+			},
+		},
+		Mac: application.MacOptions{
+			ApplicationShouldTerminateAfterLastWindowClosed: false,
+			ActivationPolicy: application.ActivationPolicyAccessory,
+		},
+		Windows: application.WindowsOptions{DisableQuitOnLastWindowClosed: true},
+		Linux:   application.LinuxOptions{DisableQuitOnLastWindowClosed: true},
+	})
+
 	// 1. the server address comes from CLIPSYNC_SERVER_URL (environment or .env)
 	if path, err := config.LoadDotEnv(); err != nil {
 		return err
@@ -68,9 +113,7 @@ func run() error {
 	hist := history.New(history.DefaultMax)
 	clips := clipsapi.New(client, sess)
 
-	// 3. the app: a background (tray) app. Closing every window does not quit;
-	// only the tray's Quit does. A second launch shows the running instance.
-	// History changes are announced from their own goroutine, coalesced:
+	// 3. History changes are announced from their own goroutine, coalesced:
 	// the store calls back while the engine holds its lock, and delivering
 	// an event to a window waits for the UI thread.
 	clipsChanged := make(chan struct{}, 1)
@@ -81,35 +124,8 @@ func run() error {
 		}
 	}
 	names := services.NewDeviceNames(sess, client, notifyClips)
-
-	var sh *shell
-	var app *application.App
-
-	app = application.New(application.Options{
-		Name:        "ClipSync",
-		Description: "Your clipboard, on every computer you use.",
-		Services: []application.Service{
-			application.NewService(services.NewAuthService(sess)),
-			application.NewService(services.NewDevicesService(sess, client, names)),
-		},
-		Assets: application.AssetOptions{
-			Handler: application.AssetFileServerFS(assets),
-		},
-		SingleInstance: &application.SingleInstanceOptions{
-			UniqueID: "com.clipsync.app",
-			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
-				if sh != nil {
-					sh.showMain()
-				}
-			},
-		},
-		Mac: application.MacOptions{
-			ApplicationShouldTerminateAfterLastWindowClosed: false,
-			ActivationPolicy: application.ActivationPolicyAccessory,
-		},
-		Windows: application.WindowsOptions{DisableQuitOnLastWindowClosed: true},
-		Linux:   application.LinuxOptions{DisableQuitOnLastWindowClosed: true},
-	})
+	app.RegisterService(application.NewService(services.NewAuthService(sess)))
+	app.RegisterService(application.NewService(services.NewDevicesService(sess, client, names)))
 
 	// 4. the sync engine (it watches and writes the system clipboard), the
 	// windows (hidden), tray and hotkey, and the services that need them
@@ -119,7 +135,8 @@ func run() error {
 	engine.SetApplyRemote(prefs.ApplyRemote)
 
 	sh = newShell(app, sess, engine)
-	hotkeys := services.NewHotkeys(app.GlobalShortcut, sh.togglePopup)
+	// GNOME on Wayland only allows shortcuts it manages itself; see desktop.Binder.
+	hotkeys := services.NewHotkeys(desktop.Binder(app.GlobalShortcut), sh.togglePopup)
 	app.RegisterService(application.NewService(services.NewClipService(services.ClipServiceDeps{
 		Session:     sess,
 		History:     hist,
@@ -149,6 +166,11 @@ func run() error {
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		_ = hotkeys.Bind(services.HotkeyFromSettings(settings.Get()))
 		tr.Started(appCtx)
+		// 7. restore the previous session and keep it fresh in the background.
+		// Only now: signing in starts the engine, whose clipboard reads go
+		// through the UI thread, which doesn't exist before app.Run (a read
+		// then dereferences Wails' nil platform app and crashes).
+		sess.Start(appCtx)
 	})
 
 	// 5. the frontend re-reads the history whenever it changes, and follows the engine
@@ -172,6 +194,7 @@ func run() error {
 	// The first time the session settles signed out, open the main window so
 	// a new user sees the sign-in screen instead of only a tray icon.
 	var settled atomic.Bool
+	launchedByShortcut := desktop.HasToggleArg(os.Args[1:])
 	sess.OnChange(func(st session.Status) {
 		app.Event.Emit(eventAuthChanged, st)
 		tr.SetSession(st.State)
@@ -185,8 +208,11 @@ func run() error {
 			sh.hidePopup()
 		}
 		if st.State != session.StateRestoring && settled.CompareAndSwap(false, true) {
-			if st.State == session.StateLoggedOut {
+			switch {
+			case st.State == session.StateLoggedOut:
 				sh.showMain()
+			case launchedByShortcut:
+				sh.showPopup() // the shortcut started the app: answer it
 			}
 		}
 	})
@@ -197,7 +223,6 @@ func run() error {
 		engine.Stop()
 	})
 
-	// 7. restore the previous session and keep it fresh in the background, then run the app
-	sess.Start(appCtx)
+	// The session starts once the app runs (see ApplicationStarted above).
 	return app.Run()
 }

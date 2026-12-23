@@ -1,13 +1,13 @@
 [Desktop Entry]
 Version=1.0
-Name=My Product
-Comment=A client application
+Name=ClipSync
+Comment=Your clipboard, on every computer you use.
 # The Exec line includes %u to pass the URL to the application
-Exec=/usr/local/bin/client.exe %u
+Exec=/usr/local/bin/ClipSync %u
 Terminal=false
 Type=Application
-Icon=client.exe
+Icon=ClipSync
 Categories=Utility;
-StartupWMClass=client.exe
+StartupWMClass=ClipSync
 
  

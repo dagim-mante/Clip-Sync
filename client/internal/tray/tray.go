@@ -6,6 +6,7 @@ package tray
 import (
 	"context"
 	_ "embed"
+	"runtime"
 	"sync"
 	"time"
 
@@ -70,12 +71,9 @@ func New(app *application.App, act Actions) *Tray {
 	menu.AddSeparator()
 	menu.Add("Quit ClipSync").OnClick(func(*application.Context) { act.Quit() })
 
-	t.tray = app.SystemTray.New().
-		SetIcon(iconLight).
-		SetDarkModeIcon(iconDark).
-		SetTemplateIcon(iconTemplate).
-		SetMenu(menu).
-		OnClick(act.ShowClipboard)
+	t.tray = app.SystemTray.New()
+	setIcons(t.tray)
+	t.tray.SetMenu(menu).OnClick(act.ShowClipboard)
 	t.tray.SetTooltip("ClipSync")
 	return t
 }
@@ -89,6 +87,22 @@ func (t *Tray) Started(ctx context.Context) {
 	t.mu.Unlock()
 	t.render()
 	go t.run(ctx)
+}
+
+// setIcons picks the icons per platform. They can't simply all be set: on
+// Linux each setter replaces the one icon there is, so the last one (the
+// black macOS template glyph) would win and vanish on a dark panel.
+func setIcons(tray *application.SystemTray) {
+	switch runtime.GOOS {
+	case "darwin":
+		tray.SetTemplateIcon(iconTemplate) // macOS tints it for the menu bar
+	case "linux":
+		// StatusNotifier hosts don't tell apps the panel colour. GNOME's
+		// (Ubuntu's) top bar is always dark, as are most others: light glyph.
+		tray.SetIcon(iconDark)
+	default:
+		tray.SetIcon(iconLight).SetDarkModeIcon(iconDark)
+	}
 }
 
 // SetSession follows sign-in: the status line and "Show clipboard" / "Sign in…".
