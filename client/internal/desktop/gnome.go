@@ -2,8 +2,6 @@ package desktop
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 )
 
@@ -80,19 +78,11 @@ func (g *gnomeBinder) customPaths() ([]string, error) {
 	return parseGVariantStringList(out), nil
 }
 
-// toggleCommand is the command line GNOME runs for the shortcut. Inside an
-// AppImage the executable lives on a mount that changes every launch, so the
-// AppImage file itself is used.
+// toggleCommand is the command line GNOME runs for the shortcut.
 func toggleCommand() (string, error) {
-	exe := os.Getenv("APPIMAGE")
-	if exe == "" {
-		var err error
-		if exe, err = os.Executable(); err != nil {
-			return "", err
-		}
-		if resolved, err := filepath.EvalSymlinks(exe); err == nil {
-			exe = resolved
-		}
+	exe, err := executablePath()
+	if err != nil {
+		return "", err
 	}
 	return shellQuote(exe) + " " + ToggleArg, nil
 }

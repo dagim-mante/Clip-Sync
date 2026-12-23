@@ -29,11 +29,17 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
-// The app icon (generated from build/appicon.svg). Linux has no icon resource
-// in the executable, so Wails sets this on the windows (title bar, taskbar).
+// The app icon (generated from build/appicon.svg). Windows and macOS take it
+// from the executable or bundle; on Linux it goes into the desktop entry
+// (desktop.Register), since GTK 4 can't set a window icon itself.
 //
 //go:embed build/appicon.png
 var appIcon []byte
+
+// appID identifies the app to the OS: the single-instance lock, and on Linux
+// the window app id, which desktops match to com.clipsync.app.desktop for the
+// dock icon. Keep it equal to APP_ID in Taskfile.yml.
+const appID = "com.clipsync.app"
 
 // Events sent to the frontend.
 const (
@@ -65,7 +71,7 @@ func run() error {
 			Handler: application.AssetFileServerFS(assets),
 		},
 		SingleInstance: &application.SingleInstanceOptions{
-			UniqueID: "com.clipsync.app",
+			UniqueID: appID,
 			// A second launch shows the running instance. A desktop-managed
 			// shortcut (GNOME on Wayland) launches us with ToggleArg instead.
 			OnSecondInstanceLaunch: func(data application.SecondInstanceData) {
@@ -84,8 +90,13 @@ func run() error {
 			ActivationPolicy: application.ActivationPolicyAccessory,
 		},
 		Windows: application.WindowsOptions{DisableQuitOnLastWindowClosed: true},
-		Linux:   application.LinuxOptions{DisableQuitOnLastWindowClosed: true},
+		Linux: application.LinuxOptions{
+			DisableQuitOnLastWindowClosed: true,
+			ApplicationID:                 appID, // also the window app id (GTK program name)
+		},
 	})
+	// Only the first instance gets here. Let the Linux desktop show our icon.
+	desktop.Register(appID, "ClipSync", "Your clipboard, on every computer you use.", appIcon)
 
 	// 1. the server address comes from CLIPSYNC_SERVER_URL (environment or .env)
 	if path, err := config.LoadDotEnv(); err != nil {

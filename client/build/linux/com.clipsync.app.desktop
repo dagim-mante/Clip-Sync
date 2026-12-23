@@ -2,9 +2,10 @@
 Type=Application
 Name=ClipSync
 Exec=ClipSync
-Icon=ClipSync
+Icon=com.clipsync.app
 Categories=Utility;
+Comment=Your clipboard, on every computer you use.
 Terminal=false
-Keywords=wails
+Keywords=clipboard;sync;
 Version=1.0
 StartupNotify=false

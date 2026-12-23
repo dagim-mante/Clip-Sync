@@ -19,10 +19,12 @@ release: "1"
 contents:
   - src: "./bin/ClipSync"
     dst: "/usr/local/bin/ClipSync"
+  # Desktop entry and icon are named after the app id (com.clipsync.app), which
+  # is what the running window reports; pixmaps accepts any icon size.
   - src: "./build/appicon.png"
-    dst: "/usr/share/icons/hicolor/128x128/apps/ClipSync.png"
-  - src: "./build/linux/ClipSync.desktop"
-    dst: "/usr/share/applications/ClipSync.desktop"
+    dst: "/usr/share/pixmaps/com.clipsync.app.png"
+  - src: "./build/linux/com.clipsync.app.desktop"
+    dst: "/usr/share/applications/com.clipsync.app.desktop"
 
 # Default dependencies for the GTK4 + WebKitGTK 6.0 stack (Ubuntu 24.04+ / Debian 13+)
 depends:
