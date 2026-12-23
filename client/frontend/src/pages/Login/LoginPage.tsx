@@ -26,7 +26,7 @@ export default function LoginPage() {
 
   return (
     <AuthLayout
-      title="ClipSync"
+      title="Welcome back"
       subtitle="Sign in to see your clipboard on this computer."
     >
       <form className="form" onSubmit={handleSubmit} noValidate>
