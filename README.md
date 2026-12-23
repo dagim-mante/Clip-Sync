@@ -1,11 +1,23 @@
-# ClipSync
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/logo-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/logo-light.png">
+    <img src=".github/assets/logo-light.png" alt="ClipSync" width="340">
+  </picture>
+</p>
 
-**Your clipboard, on every computer you use.**
+<p align="center"><b>Your clipboard, on every computer you use.</b></p>
 
 ClipSync keeps a shared history of the text you copy and syncs it across your
 Windows, macOS and Linux computers. Copy something on one machine, and it shows up
 in the history on the others. Press a shortcut to pick any recent clip and put it
 back on your clipboard.
+
+<p align="center">
+  <img src=".github/assets/clipsync-demo.gif" width="960" alt="A URL copied on Windows appears in the ClipSync popup on Ubuntu and is pasted there; then a command copied on Ubuntu appears live in the popup on Windows.">
+  <br>
+  <sub>Copy on Windows, paste on Ubuntu, and back. The popup is the real ClipSync UI with sample data.</sub>
+</p>
 
 The project has two parts:
 
@@ -42,6 +54,12 @@ The project has two parts:
   - The sign-in token is kept in the OS keychain.
   - Clips from other devices only replace your clipboard when you turn that on.
 - **Light and dark themes**, following the system setting.
+
+<p align="center">
+  <img src=".github/assets/clipsync-features.gif" width="860" alt="Signing in to ClipSync, renaming this computer, removing an old device, changing the global shortcut to Ctrl+Alt+V, and switching to dark mode and back.">
+  <br>
+  <sub>Sign in, rename this computer, remove an old device, change the shortcut, and switch the theme.</sub>
+</p>
 
 ## Tech stack
 

@@ -19,3 +19,6 @@ client/build/android/gen/
 
 # server module
 server/tmp
+
+# demo video source and renders (the README GIFs live in .github/assets)
+docs/
