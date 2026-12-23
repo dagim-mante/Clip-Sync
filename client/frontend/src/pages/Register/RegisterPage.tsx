@@ -1,4 +1,3 @@
-import { Link } from "react-router";
 import { AuthService } from "../../api/auth";
 import { useAuthForm } from "../../hooks/useAuthForm";
 import AuthLayout from "../../components/AuthLayout";
@@ -32,7 +31,6 @@ export default function RegisterPage() {
     <AuthLayout
       title="Create your account"
       subtitle="Your clipboard, on every computer you use."
-      footer={<>Already have an account? <Link to="/login">Sign in</Link></>}
     >
       <form className="form" onSubmit={handleSubmit} noValidate>
         <TextField
@@ -51,6 +49,7 @@ export default function RegisterPage() {
           placeholder="At least 10 characters"
           value={form.values.password} onChange={form.onChange}
           error={form.errors.password} disabled={form.loading} required
+          hint="Use at least 10 characters"
         />
         <Button type="submit" block loading={form.loading} loadingText="Creating account…">Create account</Button>
       </form>

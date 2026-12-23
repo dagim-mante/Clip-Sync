@@ -3,7 +3,8 @@ import { DevicesService, type Device, type DeviceResult } from "../../api/device
 import { State } from "../../api/session";
 import { useSession } from "../../context/SessionContext";
 import { useToast } from "../../context/ToastContext";
-import AppHeader from "../../components/AppHeader";
+import { RefreshCw } from "lucide-react";
+import AppShell from "../../components/AppShell";
 import DeviceRow from "../../components/DeviceRow";
 import Alert from "../../components/Alert";
 import Button from "../../components/Button";
@@ -75,9 +76,7 @@ export default function DevicesPage() {
   }
 
   return (
-    <div className="app">
-      <AppHeader />
-      <main className="page">
+    <AppShell>
         <div className="page__head">
           <div>
             <h1 className="page__title">Devices</h1>
@@ -85,7 +84,8 @@ export default function DevicesPage() {
               Computers signed in to your account. Clips you copy on one show up on all of them.
             </p>
           </div>
-          <Button variant="ghost" size="sm" onClick={load} disabled={loading || offline}>
+          <Button variant="secondary" size="sm" onClick={load} disabled={loading || offline}>
+            <RefreshCw size={16} strokeWidth={1.75} aria-hidden="true" className={loading ? "spin" : undefined} />
             Refresh
           </Button>
         </div>
@@ -94,7 +94,7 @@ export default function DevicesPage() {
         {error && !offline && <Alert>{error}</Alert>}
 
         {loading && devices === null && !offline ? (
-          <ul className="device-list" aria-busy="true">
+          <ul className="card device-list" aria-busy="true">
             {[0, 1, 2].map((i) => (
               <li key={i} className="device device--skeleton">
                 <span className="skeleton skeleton--title" />
@@ -107,7 +107,7 @@ export default function DevicesPage() {
             <p className="page__count">
               {devices.length} {devices.length === 1 ? "device" : "devices"}
             </p>
-            <ul className="device-list">
+            <ul className="card device-list">
               {[...devices]
                 .sort((a, b) => Number(b.current) - Number(a.current))
                 .map((d) => (
@@ -118,7 +118,6 @@ export default function DevicesPage() {
         ) : devices ? (
           <p className="empty">No devices yet.</p>
         ) : null}
-      </main>
-    </div>
+    </AppShell>
   );
 }

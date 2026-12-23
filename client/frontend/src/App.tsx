@@ -1,8 +1,11 @@
 import AppRouter from "./routes/AppRouter"
+import { ThemeProvider } from "./context/ThemeContext"
 
 function App() {
   return (
-    <AppRouter />
+    <ThemeProvider>
+      <AppRouter />
+    </ThemeProvider>
   )
 }
 

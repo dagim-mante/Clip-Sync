@@ -3,30 +3,53 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: var(--radius);
   font: inherit;
-  font-weight: 550;
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: background 0.12s, color 0.12s;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
 }
-.btn--md { height: 40px; padding: 0 16px; }
-.btn--sm { height: 32px; padding: 0 12px; font-size: 13px; }
+.btn--md { height: 40px; padding: 0 16px; font-size: 15px; }
+.btn--sm { height: 32px; padding: 0 12px; font-size: 14px; }
 .btn--block { width: 100%; }
 
 .btn--primary { background: var(--primary); color: var(--primary-text); }
 .btn--primary:hover:not(:disabled) { background: var(--primary-hover); }
 
-.btn--secondary { background: var(--subtle); color: var(--text); }
-.btn--secondary:hover:not(:disabled) { background: var(--line); }
+.btn--secondary { background: var(--control); border-color: var(--line); color: var(--text); }
+.btn--secondary:hover:not(:disabled) { background: var(--subtle); }
 
 .btn--ghost { background: transparent; color: var(--text-muted); }
 .btn--ghost:hover:not(:disabled) { background: var(--subtle); color: var(--text); }
-.btn--ghost-danger:hover:not(:disabled) { color: var(--danger); background: var(--danger-bg); }
 
-.btn--danger { background: var(--danger); color: #fff; }
-.btn--danger:hover:not(:disabled) { filter: brightness(0.92); }
+.btn--danger-soft { background: var(--danger-bg); color: var(--danger-text); }
+.btn--danger-soft:hover:not(:disabled) { filter: brightness(0.96); }
+
+.btn--danger { background: var(--danger); color: var(--primary-text); }
+.btn--danger:hover:not(:disabled) { background: var(--primary-hover); }
 
 .btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ring); }
 .btn:disabled { opacity: 0.5; cursor: default; }
+
+/* Theme switch: labelled pill on auth screens, square icon in the sidebar, bare in the popup. */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--control);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+.theme-toggle:hover { color: var(--text); background: var(--subtle); }
+.theme-toggle:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ring); }
+.theme-toggle--labelled { height: 30px; padding: 0 12px; }
+.theme-toggle--icon { width: 32px; height: 32px; padding: 0; border-color: var(--line); }
+.theme-toggle--bare { width: 28px; height: 28px; padding: 0; border-color: transparent; background: transparent; }

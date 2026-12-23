@@ -11,7 +11,11 @@ import {
 import { POPUP_SHOWN, State } from "../../api/session";
 import { useSession } from "../../context/SessionContext";
 import { useToast } from "../../context/ToastContext";
+import { ArrowUpDown, CloudOff, Pause, RefreshCw, Search } from "lucide-react";
+import { timeAgo } from "../../utils/format";
 import ClipItem from "../../components/ClipItem";
+import Logo from "../../components/Logo";
+import ThemeToggle from "../../components/ThemeToggle";
 
 /** The clipboard history popup, in its own frameless window. */
 export default function PopupPage() {
@@ -23,7 +27,8 @@ export default function PopupPage() {
   const [clips, setClips] = useState<ClipView[]>([]);
   const [total, setTotal] = useState(0);
   const [selected, setSelected] = useState(0);
-  const [engine, setEngine] = useState<EngineState>(EngineState.StateSyncing);
+  const [engineStatus, setEngineStatus] = useState<EngineStatus>({ state: EngineState.StateSyncing, lastSync: null });
+  const engine = engineStatus.state;
   const latest = useRef(0); // drops answers to outdated searches
 
   const load = useCallback(async (q: string) => {
@@ -58,9 +63,9 @@ export default function PopupPage() {
       search.current?.focus();
     });
     const offUpdated = Events.On(CLIPS_UPDATED, () => load(queryRef.current));
-    const offEngine = Events.On(ENGINE_STATUS, (ev) => setEngine((ev.data as EngineStatus).state));
+    const offEngine = Events.On(ENGINE_STATUS, (ev) => setEngineStatus(ev.data as EngineStatus));
     ClipService.Status()
-      .then((st) => setEngine(st.state))
+      .then(setEngineStatus)
       .catch((err) => console.error("engine status:", err));
     return () => {
       offShown();
@@ -112,32 +117,62 @@ export default function PopupPage() {
   }
 
   const signedOut = status.state === State.StateLoggedOut || status.state === State.StateRestoring;
+  const offline = status.state === State.StateOffline || engine === EngineState.StateOffline;
+  const badge = signedOut
+    ? null
+    : offline
+      ? { icon: CloudOff, label: "Offline" }
+      : engine === EngineState.StatePaused
+        ? { icon: Pause, label: "Paused" }
+        : engine === EngineState.StateSyncing
+          ? { icon: RefreshCw, label: "Syncing" }
+          : null;
+  const footerStatus = signedOut
+    ? { tone: "idle", text: "Signed out" }
+    : offline
+      ? { tone: "warn", text: "Offline, retrying" }
+      : engine === EngineState.StatePaused
+        ? { tone: "idle", text: "Sync paused" }
+        : engine === EngineState.StateSyncing
+          ? { tone: "busy", text: "Syncing…" }
+          : {
+              tone: "ok",
+              text: engineStatus.lastSync ? `Synced ${timeAgo(engineStatus.lastSync)}` : "Synced",
+            };
 
   return (
     <div className="popup" onKeyDown={onKeyDown}>
-      <header className="popup__search">
-        <input
-          ref={search}
-          className="popup__input"
-          type="search"
-          placeholder="Search clipboard history"
-          aria-label="Search clipboard history"
-          aria-controls="clip-list"
-          aria-activedescendant={clips[selected] ? `clip-${clips[selected].id}` : undefined}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          spellCheck={false}
-          autoComplete="off"
-          disabled={signedOut}
-        />
+      <header className="popup__head">
+        <div className="popup__bar">
+          <Logo height={24} />
+          <div className="popup__bar-end">
+            {badge && (
+              <span className="popup__status">
+                <badge.icon size={18} strokeWidth={1.75} aria-hidden="true" />
+                {badge.label}
+              </span>
+            )}
+            <ThemeToggle variant="bare" />
+          </div>
+        </div>
+        <div className="popup__search">
+          <Search className="popup__search-icon" size={18} strokeWidth={2} aria-hidden="true" />
+          <input
+            ref={search}
+            className="popup__input"
+            type="search"
+            placeholder="Search clipboard history"
+            aria-label="Search clipboard history"
+            aria-controls="clip-list"
+            aria-activedescendant={clips[selected] ? `clip-${clips[selected].id}` : undefined}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            spellCheck={false}
+            autoComplete="off"
+            disabled={signedOut}
+          />
+        </div>
       </header>
-
-      {!signedOut && engine === EngineState.StatePaused && (
-        <p className="popup__notice">Sync is paused. Turn it back on in ClipSync’s settings.</p>
-      )}
-      {!signedOut && (status.state === State.StateOffline || engine === EngineState.StateOffline) && (
-        <p className="popup__notice">Offline. Showing what’s already here; retrying in the background.</p>
-      )}
 
       <main className="popup__body">
         {signedOut ? (
@@ -166,10 +201,15 @@ export default function PopupPage() {
       </main>
 
       <footer className="popup__footer">
-        <span><kbd>↑</kbd> <kbd>↓</kbd> select</span>
-        <span><kbd>Enter</kbd> copy</span>
-        <span><kbd>Shift</kbd>+<kbd>Del</kbd> delete</span>
-        <span><kbd>Esc</kbd> close</span>
+        <span className={`popup__sync popup__sync--${footerStatus.tone}`}>
+          <span className="popup__dot" aria-hidden="true" />
+          <span className="popup__sync-text">{footerStatus.text}</span>
+        </span>
+        <span className="popup__keys">
+          <span><kbd aria-label="Up or down arrow"><ArrowUpDown size={13} strokeWidth={2} aria-hidden="true" /></kbd> select</span>
+          <span><kbd>Enter</kbd> copy</span>
+          <span><kbd>Esc</kbd> close</span>
+        </span>
       </footer>
     </div>
   );

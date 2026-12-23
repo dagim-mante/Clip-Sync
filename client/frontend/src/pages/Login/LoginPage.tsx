@@ -1,4 +1,3 @@
-import { Link } from "react-router";
 import { AuthService } from "../../api/auth";
 import { useSession } from "../../context/SessionContext";
 import { useAuthForm } from "../../hooks/useAuthForm";
@@ -27,9 +26,8 @@ export default function LoginPage() {
 
   return (
     <AuthLayout
-      title="Welcome back"
-      subtitle="Sign in to sync your clipboard."
-      footer={<>New to ClipSync? <Link to="/register">Create an account</Link></>}
+      title="ClipSync"
+      subtitle="Sign in to see your clipboard on this computer."
     >
       <form className="form" onSubmit={handleSubmit} noValidate>
         <TextField

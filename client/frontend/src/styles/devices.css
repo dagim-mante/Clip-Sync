@@ -3,17 +3,28 @@
 .device {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px 0;
+  gap: 12px;
+  padding: 16px;
 }
-.device + .device { box-shadow: 0 -1px 0 var(--line); }
+.device + .device { border-top: 1px solid var(--line); }
 
-.device__info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.device__main { display: flex; align-items: center; gap: 10px; }
+.device__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius);
+  background: var(--subtle);
+  color: var(--text-muted);
+}
+.device__icon--current { background: var(--brand-soft); color: var(--brand-soft-text); }
+
+.device__info { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.device__main { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .device__name {
   font-size: 15px;
-  font-weight: 550;
+  font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -22,25 +33,21 @@
 .device__meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
   color: var(--text-muted);
   font-size: 13px;
 }
 .device__confirm { color: var(--danger); font-size: 13px; }
 
-/* Actions stay out of the way until the row is hovered or focused. */
-.device__actions { display: flex; gap: 4px; flex: none; opacity: 0; transition: opacity 0.12s; }
-.device:hover .device__actions,
-.device:focus-within .device__actions,
-.device__actions:has(.btn--danger) { opacity: 1; }
-@media (hover: none) { .device__actions { opacity: 1; } }
+.device__actions { display: flex; gap: 8px; flex: none; }
+.device__actions .btn--sm { height: 30px; }
 
 .device--editing { display: block; }
 .device-edit { display: flex; flex-direction: column; gap: 12px; }
-.device-edit__fields { display: grid; grid-template-columns: 1fr 160px; gap: 12px; align-items: start; }
-.device-edit__actions { display: flex; justify-content: flex-end; gap: 4px; }
+.device-edit__fields { display: grid; grid-template-columns: 1fr 180px; gap: 12px; align-items: start; }
+.device-edit__actions { display: flex; justify-content: flex-end; gap: 8px; }
 
-@media (max-width: 560px) {
+@media (max-width: 640px) {
   .device-edit__fields { grid-template-columns: 1fr; }
 }
 

@@ -1,9 +1,7 @@
-.settings-section { display: flex; flex-direction: column; gap: 4px; }
-.settings-section + .settings-section { margin-top: 12px; }
+.settings-section { display: flex; flex-direction: column; gap: 10px; }
 .settings-section__title {
-  margin: 0 0 4px;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
   letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -14,23 +12,24 @@
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding: 14px 0;
+  padding: 16px;
 }
-.setting + .setting { box-shadow: 0 -1px 0 var(--line); }
+.setting + .setting { border-top: 1px solid var(--line); }
 .setting__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.setting__label { font-weight: 550; }
-.setting__description { color: var(--text-muted); font-size: 13px; max-width: 52ch; }
+.setting__label { font-size: 15px; font-weight: 600; }
+.setting__description { color: var(--text-muted); font-size: 13px; }
+.setting__controls { display: flex; align-items: center; gap: 12px; flex: none; }
 
 /* On/off switch */
 .switch {
   flex: none;
   position: relative;
-  width: 36px;
-  height: 20px;
+  width: 44px;
+  height: 24px;
   padding: 0;
   border: 0;
   border-radius: 999px;
-  background: var(--line);
+  background: var(--switch-off);
   cursor: pointer;
   transition: background 0.15s;
 }
@@ -39,21 +38,21 @@
 .switch:disabled { opacity: 0.5; cursor: default; }
 .switch__thumb {
   position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
-  background: var(--surface);
+  background: var(--switch-thumb);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-  transition: transform 0.15s;
+  transition: transform 0.15s, background 0.15s;
 }
-.switch[aria-checked="true"] .switch__thumb { transform: translateX(16px); }
+.switch[aria-checked="true"] .switch__thumb { transform: translateX(20px); background: var(--switch-on-thumb); }
 
 /* Shortcut recorder */
 .shortcut { display: flex; align-items: center; gap: 8px; flex: none; }
 .shortcut__keys { display: flex; gap: 4px; align-items: center; min-height: 32px; }
-.shortcut__keys kbd { padding: 3px 8px; font-size: 12px; }
-.shortcut__keys--recording { padding: 0 10px; border-radius: var(--radius); box-shadow: 0 0 0 2px var(--ring); }
+.shortcut__keys kbd { height: 24px; padding: 0 8px; font-size: 13px; }
+.shortcut__keys--recording { padding: 0 10px; border-radius: var(--radius); box-shadow: 0 0 0 2px var(--primary), 0 0 0 4px var(--ring); }
 .shortcut__hint { color: var(--text-muted); font-size: 13px; }
 .shortcut__actions { display: flex; gap: 4px; }

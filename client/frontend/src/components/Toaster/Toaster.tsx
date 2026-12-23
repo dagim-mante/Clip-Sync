@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import type { Toast } from "../../context/ToastContext";
 
 type Props = { toasts: Toast[]; onDismiss: (id: number) => void };
@@ -13,7 +14,7 @@ export default function Toaster({ toasts, onDismiss }: Props) {
             {t.description && <p className="toast__description">{t.description}</p>}
           </div>
           <button className="toast__close" onClick={() => onDismiss(t.id)} aria-label="Dismiss">
-            ×
+            <X size={14} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
       ))}

@@ -1,16 +1,24 @@
 import { useCallback, useEffect, useState } from "react";
 import { Events } from "@wailsio/runtime";
 import { SettingsService, SETTINGS_CHANGED, type SettingsResult, type SettingsView } from "../../api/settings";
+import { useSession } from "../../context/SessionContext";
+import { useTheme } from "../../context/ThemeContext";
 import { useToast } from "../../context/ToastContext";
-import AppHeader from "../../components/AppHeader";
+import AppShell from "../../components/AppShell";
 import Alert from "../../components/Alert";
+import Button from "../../components/Button";
 import Switch from "../../components/Switch";
 import ShortcutRecorder from "../../components/ShortcutRecorder";
 
+const NOTICE_KEY = "clipsync:sync-notice-dismissed";
+
 export default function SettingsPage() {
   const toast = useToast();
+  const { status, logout } = useSession();
+  const { theme, preference, setPreference } = useTheme();
   const [settings, setSettings] = useState<SettingsView | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [noticeHidden, setNoticeHidden] = useState(() => localStorage.getItem(NOTICE_KEY) === "1");
 
   useEffect(() => {
     SettingsService.Get()
@@ -44,21 +52,41 @@ export default function SettingsPage() {
     [change],
   );
 
-  return (
-    <div className="app">
-      <AppHeader />
-      <main className="page">
-        <div className="page__head">
-          <div>
-            <h1 className="page__title">Settings</h1>
-            <p className="page__subtitle">ClipSync keeps running in the tray when you close this window.</p>
-          </div>
-        </div>
+  async function handleLogout() {
+    setBusy("logout");
+    try {
+      await logout();
+    } finally {
+      setBusy(null);
+    }
+  }
 
-        {settings && (
-          <>
-            <section className="settings-section">
-              <h2 className="settings-section__title">Clipboard popup</h2>
+  function dismissNotice() {
+    localStorage.setItem(NOTICE_KEY, "1");
+    setNoticeHidden(true);
+  }
+
+  return (
+    <AppShell>
+      <div className="page__head">
+        <div>
+          <h1 className="page__title">Settings</h1>
+          <p className="page__subtitle">ClipSync keeps running in the tray when you close this window.</p>
+        </div>
+      </div>
+
+      {!noticeHidden && (
+        <Alert tone="brand" onDismiss={dismissNotice}>
+          Copied text, including passwords, is synced across your devices. You can pause sync anytime from
+          here or from the system tray.
+        </Alert>
+      )}
+
+      {settings && (
+        <>
+          <section className="settings-section">
+            <h2 className="settings-section__title">Clipboard popup</h2>
+            <div className="card">
               <div className="setting">
                 <div className="setting__text">
                   <span className="setting__label">Shortcut</span>
@@ -71,15 +99,17 @@ export default function SettingsPage() {
                   onChange={setHotkey}
                 />
               </div>
-              {settings.hotkeyError && <Alert>{settings.hotkeyError}</Alert>}
-            </section>
+            </div>
+            {settings.hotkeyError && <Alert>{settings.hotkeyError}</Alert>}
+          </section>
 
-            <section className="settings-section">
-              <h2 className="settings-section__title">Sync</h2>
+          <section className="settings-section">
+            <h2 className="settings-section__title">Sync</h2>
+            <div className="card">
               <Switch
                 id="paused"
                 label="Pause sync"
-                description="Nothing you copy is uploaded and nothing new arrives until you turn this off. Copies made while paused stay on this computer."
+                description="Nothing you copy is uploaded and nothing new arrives until you turn this off. Stays in sync with the tray."
                 checked={settings.paused}
                 disabled={busy === "paused"}
                 onChange={(on) =>
@@ -88,8 +118,8 @@ export default function SettingsPage() {
               />
               <Switch
                 id="applyRemote"
-                label="Put clips from other devices on this clipboard"
-                description="When you copy on another device, put it on this computer’s clipboard too. Otherwise pick it from the popup."
+                label="Put new clips from my other computers on this clipboard"
+                description="When you copy on another device, put it on this computer’s clipboard too. Off by default."
                 checked={settings.applyRemote}
                 disabled={busy === "applyRemote"}
                 onChange={(on) =>
@@ -100,10 +130,50 @@ export default function SettingsPage() {
                   )
                 }
               />
-            </section>
-          </>
-        )}
-      </main>
-    </div>
+            </div>
+          </section>
+        </>
+      )}
+
+      <section className="settings-section">
+        <h2 className="settings-section__title">Appearance</h2>
+        <div className="card">
+          <Switch
+            id="darkMode"
+            label="Dark mode"
+            description={
+              preference === "system"
+                ? "Use dark surfaces across ClipSync windows and the clipboard popup. Following your system setting."
+                : "Use dark surfaces across ClipSync windows and the clipboard popup."
+            }
+            checked={theme === "dark"}
+            onChange={(on) => setPreference(on ? "dark" : "light")}
+          >
+            {preference !== "system" && (
+              <Button variant="ghost" size="sm" onClick={() => setPreference("system")}>
+                Use system setting
+              </Button>
+            )}
+          </Switch>
+        </div>
+      </section>
+
+      {status.user && (
+        <section className="settings-section">
+          <h2 className="settings-section__title">Account</h2>
+          <div className="card">
+            <div className="setting">
+              <div className="setting__text">
+                <span className="setting__label">{status.user.email}</span>
+                <p className="setting__description">Signed in on this device</p>
+              </div>
+              <Button variant="secondary" size="sm" onClick={handleLogout} loading={busy === "logout"}>
+                Sign out
+              </Button>
+            </div>
+          </div>
+        </section>
+      )}
+    </AppShell>
   );
 }

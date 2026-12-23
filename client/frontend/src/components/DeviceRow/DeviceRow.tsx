@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Laptop } from "lucide-react";
 import type { Device, DeviceResult } from "../../api/devices";
 import { platformLabel, shortDate, timeAgo } from "../../utils/format";
 import DeviceEditForm from "../DeviceEditForm";
@@ -17,9 +18,9 @@ export default function DeviceRow({ device, onUpdate, onRevoke }: Props) {
   const [revoking, setRevoking] = useState(false);
 
   const seen = device.current
-    ? "Active now"
+    ? "Last seen just now"
     : device.last_seen_at
-      ? `Active ${timeAgo(device.last_seen_at)}`
+      ? `Last seen ${timeAgo(device.last_seen_at)}`
       : "Never synced";
 
   async function save(values: { name: string; platform: string }) {
@@ -48,10 +49,13 @@ export default function DeviceRow({ device, onUpdate, onRevoke }: Props) {
 
   return (
     <li className="device">
+      <span className={`device__icon${device.current ? " device__icon--current" : ""}`} aria-hidden="true">
+        <Laptop size={20} strokeWidth={1.75} />
+      </span>
       <div className="device__info">
         <div className="device__main">
           <span className="device__name">{device.name || "Unnamed device"}</span>
-          {device.current && <span className="tag">This device</span>}
+          {device.current && <span className="tag tag--success">This device</span>}
         </div>
         {mode === "confirm-revoke" ? (
           <p className="device__confirm" role="alert">
@@ -80,12 +84,12 @@ export default function DeviceRow({ device, onUpdate, onRevoke }: Props) {
           </>
         ) : (
           <>
-            <Button variant="ghost" size="sm" onClick={() => setMode("edit")} aria-label={`Edit ${device.name}`}>
-              Edit
+            <Button variant="secondary" size="sm" onClick={() => setMode("edit")} aria-label={`Rename ${device.name}`}>
+              Rename
             </Button>
             {!device.current && (
               <Button
-                variant="ghost" size="sm" className="btn--ghost-danger"
+                variant="danger-soft" size="sm"
                 onClick={() => setMode("confirm-revoke")} aria-label={`Remove ${device.name}`}
               >
                 Remove

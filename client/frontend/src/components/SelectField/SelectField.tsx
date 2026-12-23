@@ -1,4 +1,5 @@
 import type { SelectHTMLAttributes } from "react";
+import { ChevronDown } from "lucide-react";
 
 type Props = SelectHTMLAttributes<HTMLSelectElement> & {
   name: string;
@@ -24,7 +25,7 @@ export default function SelectField({ name, label, options, error, ...select }: 
             <option key={o.value} value={o.value}>{o.label}</option>
           ))}
         </select>
-        <span className="field__chevron" aria-hidden="true" />
+        <ChevronDown className="field__chevron" size={16} strokeWidth={2} aria-hidden="true" />
       </div>
       {error && <p className="field__error" id={`${name}-error`}>{error}</p>}
     </div>

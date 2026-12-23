@@ -1,58 +1,61 @@
-.field { display: flex; flex-direction: column; gap: 6px; }
+.form { display: flex; flex-direction: column; gap: 18px; }
+.form .btn { margin-top: 0; }
 
-.field__label { font-size: 13px; font-weight: 550; }
+.field { display: flex; flex-direction: column; gap: 8px; }
+
+.field__label { font-size: 13px; font-weight: 500; color: var(--text); }
 
 .field__control { position: relative; display: flex; align-items: center; }
 
 .field__input {
   width: 100%;
-  height: 40px;
+  height: 42px;
   padding: 0 12px;
-  border: 1px solid transparent;
+  border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--subtle);
+  background: var(--control);
   color: var(--text);
   font: inherit;
-  transition: background 0.12s, border-color 0.12s, box-shadow 0.12s;
+  font-size: 15px;
+  transition: border-color 0.12s, box-shadow 0.12s;
 }
 .field__input::placeholder { color: var(--text-muted); }
 .field__input:focus {
   outline: none;
-  background: var(--surface);
-  border-color: var(--text-muted);
-  box-shadow: 0 0 0 3px var(--ring);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--ring);
 }
 .field__input:disabled { opacity: 0.6; }
 .field__input[aria-invalid="true"] { border-color: var(--danger); }
 
-.field__control:has(.field__trailing) .field__input { padding-right: 60px; }
+.field__control:has(.field__trailing) .field__input { padding-right: 64px; }
 .field__trailing { position: absolute; right: 4px; }
 
 .field__toggle {
   height: 32px;
   padding: 0 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 12px;
-  font-weight: 550;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
 }
 .field__toggle:hover { color: var(--text); }
 
-.field__select { appearance: none; padding-right: 32px; cursor: pointer; }
+.field__select {
+  appearance: none;
+  padding-right: 36px;
+  background: var(--subtle);
+  font-size: 14px;
+  cursor: pointer;
+}
 .field__chevron {
   position: absolute;
-  right: 14px;
-  top: 50%;
-  width: 7px;
-  height: 7px;
-  margin-top: -5px;
-  border-right: 1.5px solid var(--text-muted);
-  border-bottom: 1.5px solid var(--text-muted);
-  transform: rotate(45deg);
+  right: 12px;
+  color: var(--text-muted);
   pointer-events: none;
 }
 
